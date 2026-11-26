@@ -300,6 +300,7 @@ pub async fn run_now(State(state): State<Arc<AppState>>) -> impl IntoResponse {
 
 #[derive(Serialize)]
 pub struct StatusBody {
+    pub campaign_active: bool,
     pub phase: String,
     pub detail: Option<String>,
     pub model: String,
@@ -310,6 +311,7 @@ pub async fn api_status(State(state): State<Arc<AppState>>) -> Json<StatusBody> 
     let daemon = state.db.get_daemon().await.ok();
     let config = state.config.read().await.clone();
     Json(StatusBody {
+        campaign_active: state.daemon.campaign_active(),
         phase: daemon
             .as_ref()
             .map(|d| d.phase.clone())

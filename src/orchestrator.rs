@@ -264,7 +264,7 @@ where
         }
         let limit = self.config.gate.max_candidates as usize;
         picks.truncate(limit);
-        self.store_candidates(run_id, &mut picks).await?;
+        self.store_candidates(run_id, dest, &mut picks).await?;
         self.trials(repo, opts, run_id, dest, repo_config, &mut measured, &picks)
             .await?;
         self.close(run_id, dest, "ok", None).await?;
@@ -649,7 +649,7 @@ where
         Ok((picks, mapped_function))
     }
 
-    async fn store_candidates(&self, run_id: i64, picks: &mut [Pick]) -> Result<()> {
+    async fn store_candidates(&self, run_id: i64, dest: &Path, picks: &mut [Pick]) -> Result<()> {
         for (index, pick) in picks.iter_mut().enumerate() {
             pick.candidate_id = self
                 .db
@@ -666,6 +666,10 @@ where
                     pick.hot.share,
                     &pick.blob,
                 )
+                .await?;
+            let source = std::fs::read_to_string(dest.join(&pick.hot.file))?;
+            self.db
+                .save_candidate_source(pick.candidate_id, &pick.blob, &source)
                 .await?;
             self.db
                 .set_candidate_analysis(pick.candidate_id, &pick.analysis, &pick.search_key)

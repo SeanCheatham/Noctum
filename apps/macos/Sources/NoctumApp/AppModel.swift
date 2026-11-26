@@ -1,0 +1,201 @@
+import Foundation
+import Observation
+
+@MainActor @Observable
+final class AppModel {
+    var address = UserDefaults.standard.string(forKey: "daemonAddress") ?? "http://127.0.0.1:8420"
+    var repositories: [Repository] = []
+    var status: DaemonStatus?
+    var report: CampaignReport?
+    var repositoryID: Int64?
+    var candidateID: Int64?
+    var source: SourceSnapshot?
+    var sourceCandidateID: Int64?
+    var sourceError: String?
+    var connectionError: String?
+    var actionError: String?
+    var notice: String?
+    var loading = false
+    var sending = false
+    var files: [String] = []
+    var heatCandidates: [Candidate] = []
+    var filePath: String?
+    var file: RepositoryFile?
+    var fileError: String?
+    var treeError: String?
+    var filesLoading = false
+    private var generation = 0
+
+    var repository: Repository? { repositories.first { $0.id == repositoryID } }
+    var candidate: Candidate? { report?.candidates.first { $0.id == candidateID } }
+    var trials: [Trial] { report?.trials.filter { $0.candidateId == candidateID } ?? [] }
+    var active: Bool { status?.campaignActive == true }
+
+    func refresh() async {
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
+        let address = address
+        let selectedID = repositoryID
+        do {
+            let api = try NoctumAPI(address: address)
+            async let status: DaemonStatus = api.get("api/status")
+            async let repositories: [Repository] = api.get("api/repositories")
+            let (newStatus, newRepositories) = try await (status, repositories)
+            guard self.address == address else { return }
+            self.status = newStatus
+            self.repositories = newRepositories
+            connectionError = nil
+            if !newRepositories.contains(where: { $0.id == repositoryID }) {
+                repositoryID = newRepositories.first?.id
+            }
+            if selectedID == repositoryID { await loadReport() }
+        } catch {
+            guard self.address == address, !Task.isCancelled else { return }
+            connectionError = "Cannot connect to Noctum. \(error.localizedDescription)"
+            status = nil
+            report = nil
+            source = nil
+            candidateID = nil
+        }
+    }
+
+    func loadReport() async {
+        generation += 1
+        let requestGeneration = generation
+        guard let id = repositoryID else { report = nil; return }
+        let address = address
+        do {
+            let api = try NoctumAPI(address: address)
+            let report: CampaignReport = try await api.get("api/repositories/\(id)/run")
+            guard requestGeneration == generation, repositoryID == id, self.address == address else { return }
+            let previousRun = self.report?.run?.id
+            self.report = report
+            if candidateID != nil && !report.candidates.contains(where: { $0.id == candidateID })
+                && !heatCandidates.contains(where: { $0.id == candidateID }) {
+                candidateID = nil
+            }
+            if previousRun != report.run?.id && candidateID == nil {
+                candidateID = report.candidates.first?.id
+            }
+        } catch {
+            guard requestGeneration == generation, repositoryID == id, !Task.isCancelled else { return }
+            report = nil
+            source = nil
+            candidateID = nil
+            actionError = error.localizedDescription
+        }
+    }
+
+    func loadSource() async {
+        source = nil
+        sourceCandidateID = nil
+        sourceError = nil
+        guard let id = candidateID else { return }
+        let address = address
+        do {
+            let api = try NoctumAPI(address: address)
+            let snapshot: SourceSnapshot = try await api.get("api/candidates/\(id)/source")
+            guard candidateID == id, self.address == address else { return }
+            source = snapshot
+            sourceCandidateID = id
+        } catch {
+            guard candidateID == id, self.address == address, !Task.isCancelled else { return }
+            sourceError = error.localizedDescription
+        }
+    }
+
+    func loadFiles() async {
+        guard let id = repositoryID else { return }
+        let address = address
+        filesLoading = true
+        defer { filesLoading = false }
+        do {
+            let api = try NoctumAPI(address: address)
+            async let fileList: [String] = api.get("api/repositories/\(id)/files")
+            async let measurements: [Candidate] = api.get("api/repositories/\(id)/heat")
+            let (paths, heat) = try await (fileList, measurements)
+            guard repositoryID == id, self.address == address, !Task.isCancelled else { return }
+            files = paths
+            heatCandidates = heat
+            treeError = nil
+            if !paths.contains(filePath ?? "") {
+                filePath = candidate.flatMap { paths.contains($0.file) ? $0.file : nil }
+                    ?? paths.first { $0 == "src/lib.rs" }
+                    ?? paths.first { $0.hasSuffix(".rs") }
+                    ?? paths.first
+            }
+        } catch {
+            guard repositoryID == id, self.address == address, !Task.isCancelled else { return }
+            treeError = error.localizedDescription
+        }
+    }
+
+    func loadFile() async {
+        file = nil
+        fileError = nil
+        guard let id = repositoryID, let path = filePath else { return }
+        let address = address
+        if heatCandidates.first(where: { $0.id == candidateID })?.file != path {
+            candidateID = heatCandidates.first { $0.file == path }?.id
+        }
+        do {
+            var query = URLComponents()
+            query.queryItems = [URLQueryItem(name: "path", value: path)]
+            let encodedQuery = (query.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B")
+            let result: RepositoryFile = try await NoctumAPI(address: address)
+                .get("api/repositories/\(id)/file?\(encodedQuery)")
+            guard repositoryID == id, filePath == path, self.address == address, !Task.isCancelled else { return }
+            file = result
+        } catch {
+            guard repositoryID == id, filePath == path, self.address == address, !Task.isCancelled else { return }
+            fileError = error.localizedDescription
+        }
+    }
+
+    func clearFiles() {
+        files = []
+        heatCandidates = []
+        filePath = nil
+        file = nil
+        fileError = nil
+        treeError = nil
+    }
+
+    func run(all: Bool) async {
+        guard !sending else { return }
+        sending = true
+        defer { sending = false }
+        do {
+            let api = try NoctumAPI(address: address)
+            if all { try await api.post("api/run") }
+            else if let id = repositoryID { try await api.post("api/run", body: ["repository_id": id]) }
+            else { return }
+            notice = "Campaign queued."
+            actionError = nil
+            await refresh()
+        } catch { actionError = error.localizedDescription }
+    }
+
+    func stop() async {
+        guard !sending else { return }
+        sending = true
+        defer { sending = false }
+        do {
+            try await NoctumAPI(address: address).post("api/stop")
+            notice = "Stop requested. Wait for cleanup."
+            actionError = nil
+            await refresh()
+        } catch { actionError = error.localizedDescription }
+    }
+
+    func connect() async {
+        clearFiles()
+        report = nil
+        source = nil
+        candidateID = nil
+        UserDefaults.standard.set(address, forKey: "daemonAddress")
+        await refresh()
+        await loadReport()
+    }
+}

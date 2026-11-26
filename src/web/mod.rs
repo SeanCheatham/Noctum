@@ -1,6 +1,7 @@
 //! Local dashboard. It binds to loopback and checks the Host header.
 
 mod handlers;
+mod native;
 mod templates;
 
 use crate::AppState;
@@ -55,7 +56,14 @@ async fn validate_host(request: Request, next: Next) -> Result<Response, StatusC
 }
 
 pub async fn start_server(state: Arc<AppState>, host: &str, port: u16) -> anyhow::Result<()> {
-    let app = Router::new()
+    let app = router(state);
+    let listener = tokio::net::TcpListener::bind(format!("{host}:{port}")).await?;
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+
+fn router(state: Arc<AppState>) -> Router {
+    Router::new()
         .route("/", get(handlers::home))
         .route("/repositories", post(handlers::add_repository))
         .route("/repositories/:id", get(handlers::repository))
@@ -73,10 +81,14 @@ pub async fn start_server(state: Arc<AppState>, host: &str, port: u16) -> anyhow
         .route("/api/status", get(handlers::api_status))
         .route("/api/repositories", get(handlers::api_repositories))
         .route("/api/config", get(handlers::api_config))
+        .route("/api/repositories/:id/run", get(native::repository_run))
+        .route("/api/repositories/:id/files", get(native::repository_files))
+        .route("/api/repositories/:id/heat", get(native::repository_heat))
+        .route("/api/repositories/:id/file", get(native::repository_file))
+        .route("/api/candidates/:id/source", get(native::candidate_source))
+        .route("/api/run", post(native::run))
+        .route("/api/stop", post(native::stop))
         .route("/static/*path", get(serve_static))
         .layer(middleware::from_fn(validate_host))
-        .with_state(state);
-    let listener = tokio::net::TcpListener::bind(format!("{host}:{port}")).await?;
-    axum::serve(listener, app).await?;
-    Ok(())
+        .with_state(state)
 }

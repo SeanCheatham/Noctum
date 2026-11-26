@@ -163,6 +163,15 @@ impl Database {
         )
         .execute(&self.pool)
         .await?;
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS candidate_sources (
+                candidate_id INTEGER PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
+                file_blob TEXT NOT NULL,
+                source TEXT NOT NULL
+            )",
+        )
+        .execute(&self.pool)
+        .await?;
         for (table, name, definition) in [
             ("test_baselines", "memory_json", "TEXT"),
             ("candidates", "analysis_json", "TEXT"),
@@ -542,6 +551,46 @@ impl Database {
         )
     }
 
+    pub async fn latest_measured_candidates(&self, repository_id: i64) -> Result<Vec<Candidate>> {
+        Ok(sqlx::query_as(
+            "SELECT c.* FROM candidates c JOIN runs r ON r.id = c.run_id
+             WHERE r.repository_id = ? AND c.exclusive_count > 0
+             AND NOT EXISTS (
+                SELECT 1 FROM candidates newer JOIN runs nr ON nr.id = newer.run_id
+                WHERE nr.repository_id = r.repository_id AND newer.file = c.file
+                AND newer.symbol = c.symbol AND newer.harness = c.harness
+                AND newer.test_name = c.test_name AND newer.exclusive_count > 0
+                AND newer.id > c.id
+             ) ORDER BY c.file, c.symbol, c.id",
+        )
+        .bind(repository_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    pub async fn save_candidate_source(&self, id: i64, blob: &str, source: &str) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO candidate_sources (candidate_id, file_blob, source) VALUES (?, ?, ?)",
+        )
+        .bind(id)
+        .bind(blob)
+        .bind(source)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn candidate_source(&self, id: i64) -> Result<Option<(String, String)>> {
+        Ok(
+            sqlx::query_as(
+                "SELECT file_blob, source FROM candidate_sources WHERE candidate_id = ?",
+            )
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?,
+        )
+    }
+
     async fn trial_select(&self) -> Result<String> {
         let columns = sqlx::query("PRAGMA table_info(candidates)")
             .fetch_all(&self.pool)
@@ -554,7 +603,26 @@ impl Database {
         } else {
             "NULL AS analysis_json"
         };
-        Ok(format!("SELECT r.target, t.*, {analysis}, c.test_name, c.harness, c.symbol, c.file
+        let columns = sqlx::query("PRAGMA table_info(trials)")
+            .fetch_all(&self.pool)
+            .await?;
+        let memory = |name: &str| {
+            if columns
+                .iter()
+                .any(|row| row.get::<String, _>("name") == name)
+            {
+                format!("t.{name}")
+            } else {
+                format!("NULL AS {name}")
+            }
+        };
+        let before = memory("memory_before_json");
+        let after = memory("memory_after_json");
+        // Keep the result columns in a fixed order across schema changes.
+        Ok(format!("SELECT r.target, t.id, t.candidate_id, t.status, t.reason,
+            t.model_summary, t.unified_diff, t.baseline_count, t.insn_count,
+            t.improvement_ratio, t.host_check_passed, t.stdout_matched, t.tool_output,
+            {before}, {after}, {analysis}, c.test_name, c.harness, c.symbol, c.file
             FROM trials t JOIN candidates c ON c.id = t.candidate_id JOIN runs r ON r.id = c.run_id"))
     }
 

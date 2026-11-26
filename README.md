@@ -237,6 +237,11 @@ Tests that use `thread_rng`, `OsRng`, or common entropy constructors are skipped
 
 ## Dashboard
 
+The optional [native Mac app](apps/macos/README.md) controls campaigns and shows
+candidate results, diffs, and saved source with function heatmaps. Build it with
+`sh scripts/build-app.sh`. Start a daemon from the same source version, then open
+`target/release/Noctum.app`. See the app instructions for local development.
+
 - Home: phase (idle, building, checking, measuring, inferring), window, bundle and model status
 - Repository: last run, baselines, and each candidate's hot function, fenced counts before and after, whether it was kept, and why
 - Trial: diff, those counts, the gate that failed, tool output

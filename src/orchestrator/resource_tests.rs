@@ -87,9 +87,25 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
     };
     pick.analysis = analysis::analyze(&pick.hot.source, 1);
     night
-        .store_candidates(run, std::slice::from_mut(&mut pick))
+        .store_candidates(run, root.path(), std::slice::from_mut(&mut pick))
         .await
         .unwrap();
+    let saved_source = db
+        .candidate_source(pick.candidate_id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(saved_source, ("blob".into(), ORIGINAL.into()));
+    db.set_candidate_blob(pick.candidate_id, "new-blob")
+        .await
+        .unwrap();
+    assert_eq!(
+        db.candidate_source(pick.candidate_id)
+            .await
+            .unwrap()
+            .unwrap(),
+        saved_source
+    );
     let measurement = Measurement {
         memory: Some(MemoryStats {
             allocations: 10,

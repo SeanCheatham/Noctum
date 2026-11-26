@@ -33,3 +33,5 @@ Thumbs.db
 CLAUDE.md
 runtime/host/.build/
 runtime/host/.swiftpm/
+apps/macos/.build/
+apps/macos/.swiftpm/
