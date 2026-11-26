@@ -18,7 +18,10 @@ def main():
     parser.add_argument("--kernel", type=Path, required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--network", action="store_true")
+    parser.add_argument("--restart-count", type=int, default=2)
     args = parser.parse_args()
+    if args.restart_count < 2:
+        parser.error("Use at least two worker starts.")
     args.data.mkdir(parents=True, exist_ok=True)
     data = args.data.resolve()
     with tempfile.TemporaryDirectory(prefix="shared, files ", dir=data) as folder:
@@ -80,6 +83,17 @@ def main():
                 assert first["id"] != second["id"]
                 result = call({"operation": "exec", "arguments": ["cat", "/input/input.bin"], "timeoutSeconds": 20})
                 assert result["stdout"] == RAW * 2, result
+                session_ids = {first["id"], second["id"]}
+                for _ in range(2, args.restart_count):
+                    call({"operation": "stop"})
+                    current = call(start)
+                    assert current["id"] not in session_ids
+                    session_ids.add(current["id"])
+                    result = call({"operation": "exec", "arguments": ["cat", "/input/input.bin"], "timeoutSeconds": 20})
+                    assert result["stdout"] == RAW * 2, result
+                if args.network:
+                    result = call({"operation": "exec", "arguments": ["/bin/sh", "-c", "wget -qO- http://example.com | head -c 80"], "timeoutSeconds": 30})
+                    assert result["code"] == 0 and result["stdout"], result
                 process.stdin.write(json.dumps({"operation": "exec", "arguments": ["/bin/sh", "-c", "touch /control/started; sleep 60"], "timeoutSeconds": 90}) + "\n")
                 process.stdin.flush()
                 deadline = time.monotonic() + 20
@@ -91,7 +105,7 @@ def main():
                 process.stdout.close()
                 assert process.wait(timeout=25) == 0
                 elapsed = time.monotonic() - stopped
-                result = {"passed": True, "binary_io": RAW, "exit_code": 7, "read_only_share": True, "guest_network": args.network, "source_growth_after_restart": True, "new_session_id_after_restart": True, "repeated_stop": True, "pipe_closed_during_command": True, "stop_seconds": elapsed}
+                result = {"passed": True, "binary_io": RAW, "exit_code": 7, "read_only_share": True, "guest_network": args.network, "source_growth_after_restart": True, "new_session_id_after_restart": True, "worker_starts": len(session_ids), "repeated_stop": True, "pipe_closed_during_command": True, "stop_seconds": elapsed}
                 (data / "result.json").write_text(json.dumps(result, indent=2) + "\n")
                 print(json.dumps(result, indent=2))
             finally:

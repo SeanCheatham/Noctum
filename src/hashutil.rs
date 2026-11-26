@@ -67,6 +67,29 @@ mod tests {
     }
 
     #[test]
+    fn tail_keeps_whole_unicode_characters_at_byte_limits() {
+        for (text, limit, expected) in [
+            ("aéz", 2, "éz"),
+            ("a界z", 2, "界z"),
+            ("a界z", 3, "界z"),
+            ("a🦀z", 2, "🦀z"),
+            ("a🦀z", 3, "🦀z"),
+            ("a🦀z", 4, "🦀z"),
+            ("a🦀z", 5, "🦀z"),
+            ("a🦀z", 1, "z"),
+            ("a🦀z", 0, ""),
+            ("a🦀z", 6, "a🦀z"),
+            ("a🦀z", usize::MAX, "a🦀z"),
+        ] {
+            assert_eq!(
+                tail_str(text, limit),
+                expected,
+                "text={text:?}, limit={limit}"
+            );
+        }
+    }
+
+    #[test]
     fn last_lines_keeps_the_tail() {
         assert_eq!(last_lines("a\nb\nc", 2), "b\nc");
     }

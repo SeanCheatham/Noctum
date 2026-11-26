@@ -1,0 +1,627 @@
+[
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump",
+    "line_start": 12,
+    "line_end": 55,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 14,
+          "in_loop": false,
+          "detail": "call to Vec::new; verify its type and cost"
+        },
+        {
+          "kind": "growth",
+          "line": 39,
+          "in_loop": true,
+          "detail": "call to push; verify its type and cost"
+        },
+        {
+          "kind": "allocation",
+          "line": 42,
+          "in_loop": true,
+          "detail": "call to collect; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "Ok",
+        "Some",
+        "Vec::new",
+        "collect",
+        "context",
+        "is_empty",
+        "join",
+        "lines",
+        "next",
+        "parse",
+        "parse_pc",
+        "push",
+        "split_whitespace",
+        "starts_with",
+        "trim",
+        "unwrap_or"
+      ],
+      "max_loop_depth": 1,
+      "is_test": false
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::maximum_total_and_count_parse",
+        "state": "insufficient_work",
+        "instructions": 5141,
+        "function_instructions": 55
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::fixed_performance_workload",
+        "state": "ready",
+        "instructions": 229002,
+        "function_instructions": 6300
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::ordinary_records_keep_order",
+        "state": "insufficient_work",
+        "instructions": 4342,
+        "function_instructions": 63
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::zero_total_and_zero_block_are_preserved",
+        "state": "insufficient_work",
+        "instructions": 3755,
+        "function_instructions": 55
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::empty_input_returns_defaults",
+        "state": "insufficient_work",
+        "instructions": 2051,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::blank_lines_and_comments_are_ignored",
+        "state": "insufficient_work",
+        "instructions": 2663,
+        "function_instructions": 53
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "reads_profile_records",
+        "state": "insufficient_work",
+        "instructions": 4520,
+        "function_instructions": 63
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::missing_total_defaults_to_zero",
+        "state": "insufficient_work",
+        "instructions": 3315,
+        "function_instructions": 50
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::error_record_joins_remaining_words",
+        "state": "insufficient_work",
+        "instructions": 3452,
+        "function_instructions": 52
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "reads_error_record",
+        "state": "insufficient_work",
+        "instructions": 3834,
+        "function_instructions": 57
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::overflow_total_text_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4124,
+        "function_instructions": 39
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::overflow_pc_text_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4720,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::malformed_total_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 3621,
+        "function_instructions": 39
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::malformed_pc_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4101,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::missing_bb_count_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 3608,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::unknown_record_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4045,
+        "function_instructions": 46
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_pc",
+    "line_start": 57,
+    "line_end": 60,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 59,
+          "in_loop": false,
+          "detail": "allocation macro; expansion is not analyzed"
+        }
+      ],
+      "calls": [
+        "strip_prefix",
+        "u64::from_str_radix",
+        "unwrap_or",
+        "with_context"
+      ],
+      "max_loop_depth": 0,
+      "is_test": false
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::overflow_pc_text_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4720,
+        "function_instructions": 3
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::malformed_pc_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4101,
+        "function_instructions": 3
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "reads_profile_records",
+    "line_start": 62,
+    "line_end": 68,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "reads_profile_records",
+        "state": "insufficient_work",
+        "instructions": 4520,
+        "function_instructions": 10
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "reads_error_record",
+    "line_start": 70,
+    "line_end": 74,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "reads_error_record",
+        "state": "insufficient_work",
+        "instructions": 3834,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::empty_input_returns_defaults",
+    "line_start": 81,
+    "line_end": 88,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::empty_input_returns_defaults",
+        "state": "insufficient_work",
+        "instructions": 2051,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::zero_total_and_zero_block_are_preserved",
+    "line_start": 90,
+    "line_end": 97,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::zero_total_and_zero_block_are_preserved",
+        "state": "insufficient_work",
+        "instructions": 3755,
+        "function_instructions": 8
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::ordinary_records_keep_order",
+    "line_start": 99,
+    "line_end": 106,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::ordinary_records_keep_order",
+        "state": "insufficient_work",
+        "instructions": 4342,
+        "function_instructions": 11
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::maximum_total_and_count_parse",
+    "line_start": 108,
+    "line_end": 115,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::maximum_total_and_count_parse",
+        "state": "insufficient_work",
+        "instructions": 5141,
+        "function_instructions": 11
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::overflow_total_text_is_rejected",
+    "line_start": 117,
+    "line_end": 121,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::overflow_total_text_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4124,
+        "function_instructions": 5
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::overflow_pc_text_is_rejected",
+    "line_start": 123,
+    "line_end": 127,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::overflow_pc_text_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4720,
+        "function_instructions": 5
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::missing_total_defaults_to_zero",
+    "line_start": 129,
+    "line_end": 135,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::missing_total_defaults_to_zero",
+        "state": "insufficient_work",
+        "instructions": 3315,
+        "function_instructions": 9
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::missing_bb_count_is_rejected",
+    "line_start": 137,
+    "line_end": 141,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::missing_bb_count_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 3608,
+        "function_instructions": 5
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::malformed_total_is_rejected",
+    "line_start": 143,
+    "line_end": 147,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::malformed_total_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 3621,
+        "function_instructions": 5
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::malformed_pc_is_rejected",
+    "line_start": 149,
+    "line_end": 153,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::malformed_pc_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4101,
+        "function_instructions": 5
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::unknown_record_is_rejected",
+    "line_start": 155,
+    "line_end": 159,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::unknown_record_is_rejected",
+        "state": "insufficient_work",
+        "instructions": 4045,
+        "function_instructions": 5
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::error_record_joins_remaining_words",
+    "line_start": 161,
+    "line_end": 166,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::error_record_joins_remaining_words",
+        "state": "insufficient_work",
+        "instructions": 3452,
+        "function_instructions": 4
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::blank_lines_and_comments_are_ignored",
+    "line_start": 168,
+    "line_end": 174,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::blank_lines_and_comments_are_ignored",
+        "state": "insufficient_work",
+        "instructions": 2663,
+        "function_instructions": 7
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_tests::fixed_performance_workload",
+    "line_start": 176,
+    "line_end": 185,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "saturating_add",
+        "unwrap"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_tests::fixed_performance_workload",
+        "state": "ready",
+        "instructions": 229002,
+        "function_instructions": 304
+      }
+    ]
+  }
+]

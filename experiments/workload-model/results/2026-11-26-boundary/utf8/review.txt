@@ -1,0 +1,22 @@
+Workload draft
+
+File: src/lib.rs
+Function: tail_str
+Source hash: 009e799b311732dce8eeba30408ccdd5bcaac4a95675924ad5954652d7efc4b9
+Tests: empty_input_returns_empty, zero_max_returns_empty_for_nonempty_text, ordinary_and_oversized_max_return_whole_text, ascii_boundary_cases_use_exact_end_text, two_byte_char_limits_move_backward_to_char_boundary, three_byte_char_limits_move_backward_to_char_boundary, four_byte_char_limits_cut_inside_and_move_backward, tail_str_fixed_workload
+
+Case checklist. These hints use syntax. Types and call targets are not resolved.
+- Check empty, zero, ordinary, boundary, and invalid inputs where the function permits them. Zero-valued data and empty input are different cases.
+- Give each applicable case a test and an expected result. List the source for that result. Explain any case that cannot be tested.
+- UTF-8 byte limits: include explicit text with two, three, and four byte characters. For each width, place a byte limit inside a character and at its boundaries. Include zero and oversized limits. At least one case must cut inside a four byte character. Assert the exact expected text. An ASCII suffix in a Unicode string does not test a split character. Derive rounding from the source; a whole character can make the result exceed a byte limit when the source moves the boundary backward.
+
+Model notes:
+Scope: added deterministic tests for tail_str in src/lib.rs. No existing source lines were changed. Expected results are derived from the visible source behavior of tail_str: if text.len() <= max, return the whole text; otherwise start at text.len() - max and move backward to a char boundary, then return text[start..]. Existing nearby tests were used as examples only. Cases: empty input (empty_input_returns_empty), zero max (zero_max_returns_empty_for_nonempty_text), ordinary and oversized max (ordinary_and_oversized_max_return_whole_text), ASCII boundaries (ascii_boundary_cases_use_exact_end_text), two-byte limits (two_byte_char_limits_move_backward_to_char_boundary), three-byte limits (three_byte_char_limits_move_backward_to_char_boundary), four-byte limits including cuts inside a four-byte character (four_byte_char_limits_cut_inside_and_move_backward), and a fixed 100-iteration workload (tail_str_fixed_workload). Invalid inputs: none are defined by the signature; usize::MAX is tested as an oversized limit. Missing requirements: no external contract, fuzzing, or performance target is provided, so the fixed workload is a smoke workload, not a benchmark. Review note: exact expected strings for Unicode cases are source-derived and should be checked against the intended contract before merge.
+
+Review the inputs, expected results, loop counts, and function calls.
+The checklist is guidance. Syntax checks do not establish that every case is covered.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

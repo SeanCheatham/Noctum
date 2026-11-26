@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "binary_io": [
+    0,
+    255,
+    13,
+    10,
+    128
+  ],
+  "exit_code": 7,
+  "read_only_share": true,
+  "guest_network": true,
+  "source_growth_after_restart": true,
+  "new_session_id_after_restart": true,
+  "worker_starts": 40,
+  "repeated_stop": true,
+  "pipe_closed_during_command": true,
+  "stop_seconds": 0.07578454198664986
+}

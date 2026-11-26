@@ -368,6 +368,17 @@ mod tests {
     }
 
     #[test]
+    fn parser_keeps_zero_valued_blocks_in_order() {
+        let dump = parse_dump("total 7\nbb 0x0 0\nbb 0x1 7\nbb 0x2 0\nbb 0 0\n").unwrap();
+        assert_eq!(dump.total, 7);
+        assert_eq!(dump.blocks, vec![(0, 0), (1, 7), (2, 0), (0, 0)]);
+        assert_eq!(dump.error, None);
+        let zero = parse_dump("total 0\nbb 0x0 0\n").unwrap();
+        assert_eq!(zero.total, 0);
+        assert_eq!(zero.blocks, vec![(0, 0)]);
+    }
+
+    #[test]
     fn parses_a_dump_and_drops_kernel_pcs() {
         let dump =
             parse_dump("total 1000\nbb 0x1000 700\nbb 0x2000 200\nbb 0xffffffff80000000 100\n")

@@ -1,0 +1,17 @@
+Repository: /private/tmp/noctum-workload-boundary-20261126/utf8/repo
+Run: 1 (ok)
+Target: aarch64-unknown-linux-musl
+Source: working files, including non-ignored new files
+Source commit: 6ceea916c151a22fa8f4132c5df7a3e193e14237
+unittests src/lib.rs :: tail_str_workload_tests::four_byte_char_limits_cut_inside_and_move_backward: skipped_small, 4471 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_str_workload_tests::three_byte_char_limits_move_backward_to_char_boundary: skipped_small, 3599 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_str_workload_tests::two_byte_char_limits_move_backward_to_char_boundary: skipped_small, 2757 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_str_workload_tests::ordinary_and_oversized_max_return_whole_text: skipped_small, 1189 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_str_workload_tests::tail_str_fixed_workload: measured, 37150 instructions
+unittests src/lib.rs :: tail_str_workload_tests::ascii_boundary_cases_use_exact_end_text: skipped_small, 858 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_str_workload_tests::zero_max_returns_empty_for_nonempty_text: skipped_small, 195 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_str_workload_tests::empty_input_returns_empty: skipped_small, 116 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_keeps_the_end: skipped_small, 865 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+Counter profile: ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=5ba07df05ea346ce2e6dab3128237a278d071df79ffb1b8fb3ca94561383805d
+Accepted changes: 0
+Model trials: 0

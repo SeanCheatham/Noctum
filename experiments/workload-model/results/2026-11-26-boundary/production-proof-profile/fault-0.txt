@@ -1,0 +1,17 @@
+
+running 1 test
+test parser_keeps_zero_valued_blocks_in_order ... FAILED
+
+failures:
+
+failures:
+    parser_keeps_zero_valued_blocks_in_order
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.00s
+
+
+thread 'parser_keeps_zero_valued_blocks_in_order' (1314510) panicked at src/lib.rs:80:9:
+assertion `left == right` failed
+  left: [(1, 7)]
+ right: [(0, 0), (1, 7), (2, 0), (0, 0)]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

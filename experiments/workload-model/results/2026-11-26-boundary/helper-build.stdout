@@ -1,0 +1,18 @@
+Building for production...
+[Computing dependencies]
+[Using on-disk description]
+[1 / 1]
+[1 / 2] swift-nio__NIOFileSystem
+[1 / 2] swift-nio-ssl_NIOSSL
+[1 / 2] libzstd
+[1 / 101] NIOCore
+[1 / 246] BitCollections
+[1 / 103] CNIOBoringSSL
+[1 / 91] CCryptoBoringSSL
+[2 / 5] noctum-host-product
+[8 / 17]
+[13 / 17]
+[14 / 17] noctum-host-product
+[16 / 17] noctum-host-product
+[17 / 17] noctum-host-product
+Build complete! (9.57 sec)

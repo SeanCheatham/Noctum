@@ -1,0 +1,16 @@
+Log: /Users/sean/Library/Application Support/com.noctum.noctum/logs/run-1795734186102925000-13846.log
+[0s] Prepare measurement of working source
+[0s] preparing: Prepare measurement tools
+[4s] building: measurement
+2026-11-26T23:03:13.874957Z  INFO read active test inventory tests=9
+[11s] measuring: unittests src/lib.rs :: tail_str_workload_tests::four_byte_char_limits_cut_inside_and_move_backward
+[16s] measuring: unittests src/lib.rs :: tail_str_workload_tests::three_byte_char_limits_move_backward_to_char_boundary
+[20s] measuring: unittests src/lib.rs :: tail_str_workload_tests::two_byte_char_limits_move_backward_to_char_boundary
+[24s] measuring: unittests src/lib.rs :: tail_str_workload_tests::ordinary_and_oversized_max_return_whole_text
+[29s] measuring: unittests src/lib.rs :: tail_str_workload_tests::tail_str_fixed_workload
+[33s] measuring: unittests src/lib.rs :: tail_str_workload_tests::ascii_boundary_cases_use_exact_end_text
+[37s] measuring: unittests src/lib.rs :: tail_str_workload_tests::zero_max_returns_empty_for_nonempty_text
+[42s] measuring: unittests src/lib.rs :: tail_str_workload_tests::empty_input_returns_empty
+[46s] measuring: unittests src/lib.rs :: tail_keeps_the_end
+Results: /Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795734186102925000-13846/report.txt
+[49s] Command completed

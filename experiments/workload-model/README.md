@@ -149,3 +149,46 @@ The [harder report](results/2026-11-26-hard/report.json) records the complete fa
 matrix, generated tests, guest counts, source hashes, build hashes, and limits.
 Logs include the missed faults. This run shows useful added coverage, with gaps
 that still need explicit case selection and review.
+
+## Boundary case follow-up: 2026-11-26
+
+Workload requests now include a checklist from the selected function's syntax.
+UTF-8 byte handling gets two, three, and four byte character cases with exact
+expected text. Numeric record parsing gets valid zero-valued records and full
+record assertions. The same checklist is saved in the review notes. It gives
+guidance and does not prove complete coverage.
+
+The UTF-8 and parser fixtures and fault definitions were kept unchanged.
+Fresh drafts detected both previously missed faults. All six selected faults
+passed the original examples and failed the separate reference checks.
+
+| Function | Added tests | Faults detected | Fixed workload instructions |
+| --- | ---: | ---: | ---: |
+| `tail_str` | 8 | 3 of 3 | 37,150 |
+| `parse_dump` | 14 | 3 of 3 | 229,002 |
+
+The 22 added tests and three original tests passed natively. All 25 passed two
+guest runs with equal counts. Both fixed workloads mapped execution to their
+selected functions. Source, index, HEAD, and branch references were kept.
+
+One earlier parser draft failed two native tests. Its overflow input construction
+unwrapped checked addition at `u64::MAX`, before the parser could receive input.
+The guidance now requires otherwise valid overflow text from a literal or a wider
+integer type. A fresh parser draft passed. The failed draft is retained, and the
+successful generated code was not edited.
+
+The full parser guest batch also exposed a VM network resource failure. It failed
+twice during repeated worker restarts. The helper now reuses one `VmnetNetwork`
+for its process. The complete 16-test parser batch then passed. A separate helper
+check passed 40 worker starts with networking, changed source reads, repeated
+stops, and shutdown during an active command.
+
+Permanent production tests cover whole Unicode characters at byte limits and
+preservation of zero-valued blocks. Each passed on the original function and
+failed with its known fault. The standard suite passed 136 tests. Formatting,
+Clippy, and the release Swift build passed.
+
+The [follow-up report](results/2026-11-26-boundary/report.json) contains successful
+drafts, the failed parser attempt, both network failures, regression proof logs,
+and the helper restart result. Request source snapshots record both guidance
+versions. The numeric overflow correction did not change the UTF-8 checklist.

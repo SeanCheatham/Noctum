@@ -8,6 +8,54 @@ use noctum::ports::{ChatMessage, Completion, Inferencer, Measurement};
 const SOURCE: &str = "pub fn work(xs: &[u8]) -> usize { xs.len() }\npub fn unused() {}\n";
 const ADDED: &str = "#[cfg(test)]\nmod noctum_workloads {\n    use super::*;\n    #[test]\n    fn work_empty() {\n        assert_eq!(work(std::hint::black_box(&[])), 0);\n    }\n}\n";
 
+#[test]
+fn boundary_cases_follow_selected_function_syntax() {
+    use noctum::workload::BoundaryCases;
+    assert_eq!(
+        BoundaryCases::for_function(
+            include_str!("../experiments/workload-model/fixtures/utf8.rs"),
+            "tail_str"
+        ),
+        BoundaryCases {
+            unicode_byte_limits: true,
+            numeric_records: false
+        }
+    );
+    assert_eq!(
+        BoundaryCases::for_function(
+            include_str!("../experiments/workload-model/fixtures/profile.rs"),
+            "parse_dump"
+        ),
+        BoundaryCases {
+            unicode_byte_limits: false,
+            numeric_records: true
+        }
+    );
+    let source = r#"
+        fn selected(text: &str) {
+            // text.is_char_boundary(1); field.parse::<u64>();
+            let _ = "split_whitespace is_char_boundary parse::<u64>";
+            fn unused(text: &str) { text.is_char_boundary(1); }
+        }
+        fn other(text: &str) { text.is_char_boundary(1); }
+        fn words(text: &str) {
+            for word in text.split_whitespace() { word.parse::<String>(); }
+        }
+    "#;
+    assert_eq!(
+        BoundaryCases::for_function(source, "selected"),
+        BoundaryCases::default()
+    );
+    assert_eq!(
+        BoundaryCases::for_function(source, "words"),
+        BoundaryCases::default()
+    );
+    assert_eq!(
+        BoundaryCases::for_function(source, "missing"),
+        BoundaryCases::default()
+    );
+}
+
 fn repository(root: &Path) {
     assert!(Command::new("git")
         .args(["init", "-q"])
@@ -81,6 +129,7 @@ async fn draft_keeps_source_and_requires_review() {
     let notes = std::fs::read_to_string(draft.join("review.txt")).unwrap();
     assert!(notes.contains("has not been built or measured"));
     assert!(notes.contains("work_empty"));
+    assert!(notes.contains("Case checklist"));
     assert!(noctum::workload::create(
         temp.path(),
         "src/lib.rs",

@@ -1,0 +1,17 @@
+
+running 1 test
+test tail_str_workload_tests::ordinary_and_oversized_max_return_whole_text ... FAILED
+
+failures:
+
+failures:
+    tail_str_workload_tests::ordinary_and_oversized_max_return_whole_text
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+
+thread 'tail_str_workload_tests::ordinary_and_oversized_max_return_whole_text' (1333894) panicked at src/lib.rs:44:9:
+assertion `left == right` failed
+  left: ""
+ right: "😀"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

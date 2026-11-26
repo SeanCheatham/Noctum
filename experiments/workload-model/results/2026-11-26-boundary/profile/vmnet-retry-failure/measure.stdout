@@ -1,0 +1,21 @@
+Repository: /private/tmp/noctum-workload-boundary-retry-20261126/profile/repo
+Run: 1 (error)
+Target: aarch64-unknown-linux-musl
+Source: working files, including non-ignored new files
+Source commit: 5d896513f0ec2e4a0806288e40ef410d09a38254
+Run error: unsupported: "failed to create vmnet network with status vmnet_return_t(rawValue: 1001)"
+unittests src/lib.rs :: parse_dump_tests::maximum_total_and_count_parse: skipped_small, 5141 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_tests::fixed_performance_workload: measured, 229002 instructions
+unittests src/lib.rs :: parse_dump_tests::ordinary_records_keep_order: skipped_small, 4342 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_tests::zero_total_and_zero_block_are_preserved: skipped_small, 3755 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_tests::empty_input_returns_defaults: skipped_small, 2051 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_tests::blank_lines_and_comments_are_ignored: skipped_small, 2663 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: reads_profile_records: skipped_small, 4520 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_tests::missing_total_defaults_to_zero: skipped_small, 3315 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_tests::error_record_joins_remaining_words: skipped_small, 3452 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: reads_error_record: skipped_small, 3834 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_tests::overflow_total_text_is_rejected: skipped_small, 4124 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_tests::overflow_pc_text_is_rejected: skipped_small, 4720 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+Counter profile: ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=5ba07df05ea346ce2e6dab3128237a278d071df79ffb1b8fb3ca94561383805d
+Accepted changes: 0
+Model trials: 0

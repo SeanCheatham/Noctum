@@ -1,0 +1,17 @@
+
+running 1 test
+test tail_str_workload_tests::ascii_boundary_cases_use_exact_end_text ... FAILED
+
+failures:
+
+failures:
+    tail_str_workload_tests::ascii_boundary_cases_use_exact_end_text
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+
+thread 'tail_str_workload_tests::ascii_boundary_cases_use_exact_end_text' (1333532) panicked at src/lib.rs:51:9:
+assertion `left == right` failed
+  left: "abcdef"
+ right: ""
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

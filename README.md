@@ -206,6 +206,8 @@ This command needs the local model. It does not need repository registration or 
 
 The model receives the selected source file, including nearby tests, and the user notes. Files and notes must fit within the workload context limit. The model supplies new test code. Noctum constructs a patch that appends test modules and keeps all existing source unchanged. Protected files are refused. The command checks Rust syntax, test attributes, assertions, a named call to the selected function, and patch application. These checks do not resolve call targets or establish that expected results are correct.
 
+The request and review notes include a case checklist. Syntax hints add UTF-8 byte-limit cases when a function takes `&str` and calls `is_char_boundary`. These cases include two, three, and four byte characters, with limits inside a character and at its boundaries. A function that splits record fields and explicitly parses integer types gets numeric record cases. These include valid zero-valued records, maximum values, overflow, missing fields, and malformed fields. Overflow input must be otherwise valid text and must reach the parser. Arithmetic used to construct the input must stay within its type. The model must map applicable cases to test names and result sources. These hints do not resolve types, aliases, or call targets. They do not establish that every case is covered. Review exact results and complete returned records before application.
+
 The output contains `workload.patch` and `review.txt`. Review the input cases, sources for expected results, function calls, and fixed loop counts. The draft has not been built or measured. After review, apply it and measure each added test:
 
 ```bash
@@ -328,9 +330,19 @@ This test uses a fixed model response. It checks allocation reduction, acceptanc
 
 These tests check repeated counts, raw output bytes, changed source files, and shutdown after the controller exits. `tests/host_helper.py` checks the Swift helper alone with a real VM.
 
+Check repeated worker starts with networking enabled:
+
+```bash
+python3 tests/host_helper.py --helper target/release/noctum-host \
+  --kernel /path/to/data/runtime/kernel.bin --data /path/to/helper-check \
+  --network --restart-count 40
+```
+
 ## Mac worker lifecycle
 
 Each pass owns one worker VM. The worker can write to the worktree, measurement, and scratch directories. Repository inputs, Git metadata, and the fence source are shared read-only. Model files and `perf.db` are outside these shares. Guest commands use the Mac user ID.
+
+The helper reuses one VM network across worker restarts. Each worker VM still starts fresh. Network resources do not have to be created for every measurement operation.
 
 The worker VM and the local model run in sequence. The worker VM has two virtual CPUs. Each QEMU measurement has one virtual CPU and no network device. Measurement files remain on the private worker disk. Logs and results are copied to the data directory.
 

@@ -64,11 +64,15 @@ def run_tests(executable, tests, repo, directory, prefix):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--case", choices=list(FAULTS), action="append")
     args = parser.parse_args()
     output = args.output.resolve()
     report_path = output / "report.json"
     report = json.loads(report_path.read_text())
+    selection = args.case or list(report["cases"])
     for name, case in report["cases"].items():
+        if name not in selection:
+            continue
         if case.get("host_tests", {}).get("exit_code") != 0:
             continue
         directory = output / name
@@ -111,7 +115,7 @@ def main():
         case["new_faults_detected"] = sum(check["existing_tests_passed"] and check["added_tests_detected_fault"] for check in checks)
         report_path.write_text(json.dumps(report, indent=2) + "\n")
         print(json.dumps({"case": name, "added_tests": len(added), "new_faults_detected": case["new_faults_detected"], "faults": len(checks)}), flush=True)
-    passed = report["cases"] and all(case.get("new_faults_detected", 0) > 0 and case.get("faults_validated") for case in report["cases"].values())
+    passed = selection and all(report["cases"][name].get("new_faults_detected", 0) > 0 and report["cases"][name].get("faults_validated") for name in selection)
     raise SystemExit(0 if passed else 1)
 
 

@@ -68,6 +68,7 @@ struct DiagnosticOutput: Writer {
 actor Host {
     private var manager: ContainerManager?
     private var container: LinuxContainer?
+    private var workerNetwork: VmnetNetwork?
     private var closed = false
     private var containerID: String?
 
@@ -150,7 +151,16 @@ actor Host {
             throw HostError("Set the kernel path and image reference.")
         }
         let imageStore = try store(request)
-        let network: Network? = request.network == true ? try VmnetNetwork() : nil
+        let network: Network?
+        if request.network == true {
+            // Keep one network while worker VMs start and stop.
+            if workerNetwork == nil {
+                workerNetwork = try VmnetNetwork()
+            }
+            network = workerNetwork
+        } else {
+            network = nil
+        }
         let bootKernel = Kernel(path: URL(filePath: kernel), platform: .linuxArm)
         var manager: ContainerManager
         if let initfs = request.initfs {
