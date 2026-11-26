@@ -1,0 +1,19 @@
+Log: /Users/sean/Library/Application Support/com.noctum.noctum/logs/run-1795727681512764000-74867.log
+[0s] Prepare measurement of working source
+[0s] preparing: Prepare measurement tools
+[4s] building: measurement
+2026-11-26T21:14:55.415326Z  INFO read active test inventory tests=12
+[18s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::fixed_workload_parses_records_repeatedly
+[22s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::parses_large_values
+[26s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::parses_small_records_with_black_box
+[31s] measuring: unittests src/lib.rs :: reads_profile_records
+[35s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::parses_error_record_with_black_box
+[39s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::parses_empty_input
+[44s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::rejects_bad_total
+[48s] measuring: unittests src/lib.rs :: reads_error_record
+[52s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::rejects_bad_pc
+[57s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::rejects_bb_without_count
+[61s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::rejects_total_without_count
+[65s] measuring: unittests src/lib.rs :: parse_dump_workload_tests::rejects_unknown_record
+Results: /Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795727681512764000-74867/report.txt
+[69s] Command completed

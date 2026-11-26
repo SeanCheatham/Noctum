@@ -1,0 +1,17 @@
+
+running 1 test
+test comparable_stdout_tests::line_without_newline_is_preserved ... FAILED
+
+failures:
+
+failures:
+    comparable_stdout_tests::line_without_newline_is_preserved
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+
+thread 'comparable_stdout_tests::line_without_newline_is_preserved' (1227716) panicked at src/lib.rs:69:9:
+assertion `left == right` failed
+  left: [116, 101, 115, 116, 32, 114, 101, 115, 117, 108, 116, 58, 32, 111, 107, 46, 32, 49, 32, 112, 97, 115, 115, 101, 100, 59, 32, 102, 105, 110, 105, 115, 104, 101, 100, 32, 105, 110, 32, 84, 73, 77, 69, 10]
+ right: [116, 101, 115, 116, 32, 114, 101, 115, 117, 108, 116, 58, 32, 111, 107, 46, 32, 49, 32, 112, 97, 115, 115, 101, 100, 59, 32, 102, 105, 110, 105, 115, 104, 101, 100, 32, 105, 110, 32, 84, 73, 77, 69]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

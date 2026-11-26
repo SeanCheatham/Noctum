@@ -1,0 +1,217 @@
+[
+  {
+    "file": "src/lib.rs",
+    "function": "tail_str",
+    "line_start": 3,
+    "line_end": 12,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "copy",
+          "line": 5,
+          "in_loop": false,
+          "detail": "call to to_string; verify its type and cost"
+        },
+        {
+          "kind": "copy",
+          "line": 11,
+          "in_loop": false,
+          "detail": "call to to_string; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "is_char_boundary",
+        "len",
+        "to_string"
+      ],
+      "max_loop_depth": 1,
+      "is_test": false
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_fixed_workload",
+        "state": "ready",
+        "instructions": 42487,
+        "function_instructions": 1800
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_empty_input_and_zero_max",
+        "state": "insufficient_work",
+        "instructions": 89,
+        "function_instructions": 31
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+        "state": "insufficient_work",
+        "instructions": 420,
+        "function_instructions": 18
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_large_input_suffix_limit",
+        "state": "ready",
+        "instructions": 23472,
+        "function_instructions": 18
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_max_larger_than_len",
+        "state": "insufficient_work",
+        "instructions": 355,
+        "function_instructions": 15
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "tail_keeps_the_end",
+    "line_start": 14,
+    "line_end": 19,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "tail_str_tests::tail_str_empty_input_and_zero_max",
+    "line_start": 26,
+    "line_end": 37,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "tail_str"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_empty_input_and_zero_max",
+        "state": "insufficient_work",
+        "instructions": 89,
+        "function_instructions": 10
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "tail_str_tests::tail_str_max_larger_than_len",
+    "line_start": 39,
+    "line_end": 45,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "tail_str"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_max_larger_than_len",
+        "state": "insufficient_work",
+        "instructions": 355,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+    "line_start": 47,
+    "line_end": 55,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "tail_str"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+        "state": "insufficient_work",
+        "instructions": 420,
+        "function_instructions": 12
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "tail_str_tests::tail_str_large_input_suffix_limit",
+    "line_start": 57,
+    "line_end": 64,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "repeat",
+        "tail_str"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_large_input_suffix_limit",
+        "state": "ready",
+        "instructions": 23472,
+        "function_instructions": 10
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "tail_str_tests::tail_str_fixed_workload",
+    "line_start": 66,
+    "line_end": 78,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "len",
+        "tail_str"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "tail_str_tests::tail_str_fixed_workload",
+        "state": "ready",
+        "instructions": 42487,
+        "function_instructions": 1001
+      }
+    ]
+  }
+]

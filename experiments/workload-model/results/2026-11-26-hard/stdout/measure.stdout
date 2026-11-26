@@ -1,0 +1,17 @@
+Repository: /private/tmp/noctum-workload-hard-20261126/stdout/repo
+Run: 1 (ok)
+Target: aarch64-unknown-linux-musl
+Source: working files, including non-ignored new files
+Source commit: f54e14e40f5c3cb61eb8301a3ca272e110c60c38
+unittests src/lib.rs :: libtest_duration_is_not_part_of_the_comparison: measured, 50605 instructions
+unittests src/lib.rs :: comparable_stdout_tests::fixed_workload_comparison_is_stable: measured, 4858798 instructions
+unittests src/lib.rs :: comparable_stdout_tests::malformed_timer_is_left_unchanged: skipped_small, 5482 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: output_comparison_keeps_non_utf8_bytes_and_plain_text_timers: skipped_small, 5026 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved: skipped_small, 4142 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: comparable_stdout_tests::crlf_line_ending_is_preserved: skipped_small, 3716 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: comparable_stdout_tests::line_without_newline_is_preserved: skipped_small, 3681 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged: skipped_small, 2523 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: comparable_stdout_tests::empty_input_is_unchanged: skipped_small, 48 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+Counter profile: ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=5ba07df05ea346ce2e6dab3128237a278d071df79ffb1b8fb3ca94561383805d
+Accepted changes: 0
+Model trials: 0

@@ -1,0 +1,16 @@
+Workload draft
+
+File: src/lib.rs
+Function: comparable_stdout
+Source hash: 29585ce2137c6ab61f2951be17a5b894f1c0dd1848a41b8532fc033dbdc16f53
+Tests: empty_input_is_unchanged, line_without_newline_is_preserved, crlf_line_ending_is_preserved, malformed_timer_is_left_unchanged, marker_without_test_result_prefix_is_left_unchanged, binary_bytes_and_plain_text_timers_are_preserved, fixed_workload_comparison_is_stable
+
+Model notes:
+Added deterministic tests for comparable_stdout in src/lib.rs. Input cases: empty input; line without trailing newline; CRLF line ending; malformed timers (missing digits, multiple decimal points, leading dot); marker without test result prefix; binary bytes and plain-text timer; fixed 100-iteration workload comparing slow and fast timings. Expected results come from the existing tests and the documented comparison behavior: test result lines with valid timers are normalized to finished in TIME while preserving line endings, and non-matching or malformed lines are returned unchanged. Limits: no clocks, network, random input, unsafe code, new dependencies, ignored tests, or should_panic. No expected results were invented beyond the existing examples and the function's documented normalization rule. Facts needing user review: the malformed-timer cases assert pass-through based on the current implementation logic; confirm that this is the intended behavior for inputs such as finished in s and finished in 1.2.3s. The fixed workload uses 100 iterations and is not a benchmark.
+
+Review the inputs, expected results, loop counts, and function calls.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

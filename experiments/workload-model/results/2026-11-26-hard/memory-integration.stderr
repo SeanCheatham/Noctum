@@ -1,0 +1,3 @@
+   Compiling noctum v0.2.0 (/Users/sean/git/Noctum)
+    Finished `release` profile [optimized] target(s) in 17.22s
+     Running tests/macos_optimization.rs (target/release/build/noctum/da26886fe5f5d352/out/macos_optimization-da26886fe5f5d352)

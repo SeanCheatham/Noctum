@@ -1,0 +1,20 @@
+{
+  "utf8": {
+    "source": "src/hashutil.rs",
+    "source_sha256": "182e2293de866ea4d438dc59c565cfc1887cfcd0d180475d0b9a707cc17235c3",
+    "fixture_sha256": "fab1177f6d5804980b1dccc1818f730d7f4a5aa7306292035cb0e336785af987",
+    "base_commit": "1a71682"
+  },
+  "stdout": {
+    "source": "src/ports.rs",
+    "source_sha256": "5955e02754856eaa0501449d66afce0c6177af22fc771a559cef97445575a020",
+    "fixture_sha256": "c8b28345b716a23f575714f0410af176edc8495fbed6aa2430900c9af31770c5",
+    "base_commit": "1a71682"
+  },
+  "profile": {
+    "source": "src/profile.rs",
+    "source_sha256": "902af7efbdc7cce0df78f1046f176240678990aaae875fc3112704366ccbc044",
+    "fixture_sha256": "c70b56583ee1287c8eb43cb2f0e3a49d1c7b367609b686df9163f5c242ce3e4c",
+    "base_commit": "1a71682"
+  }
+}

@@ -1,0 +1,16 @@
+Workload draft
+
+File: src/lib.rs
+Function: tail_str
+Source hash: 009e799b311732dce8eeba30408ccdd5bcaac4a95675924ad5954652d7efc4b9
+Tests: tail_str_empty_input_and_zero_max, tail_str_max_larger_than_len, tail_str_multibyte_suffix_is_valid_suffix, tail_str_large_input_suffix_limit, tail_str_fixed_workload
+
+Model notes:
+Added deterministic tests for tail_str in src/lib.rs. Input cases: empty string with max 0; zero max on nonempty string; max larger than input length; multibyte suffix boundary case using the existing héllo example; large deterministic input built with repeat; fixed 100-iteration workload. Expected results come only from the existing reviewed examples and from suffix/length invariants of the function; no new expected strings were invented. Limits: no timing threshold is asserted for the workload; no invalid-input case is included because tail_str has no invalid usize/str input domain beyond empty and zero-max cases; exact multibyte expected strings are not asserted beyond suffix/length invariants. Facts needing user review: confirm the fixed workload count and whether a timing budget should be added; confirm whether large-input size 10_000 is acceptable; confirm the suffix/length invariants are sufficient for the intended contract.
+
+Review the inputs, expected results, loop counts, and function calls.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

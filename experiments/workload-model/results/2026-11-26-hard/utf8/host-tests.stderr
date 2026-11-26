@@ -1,0 +1,4 @@
+   Compiling workload-utf8 v0.1.0 (/private/tmp/noctum-workload-hard-20261126/utf8/repo)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.67s
+     Running unittests src/lib.rs (target/debug/build/workload-utf8/4b9342209ac39273/out/workload_utf8-4b9342209ac39273)
+   Doc-tests workload_utf8

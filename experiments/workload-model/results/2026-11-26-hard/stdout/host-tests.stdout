@@ -1,0 +1,18 @@
+
+running 9 tests
+test comparable_stdout_tests::empty_input_is_unchanged ... ok
+test comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved ... ok
+test comparable_stdout_tests::crlf_line_ending_is_preserved ... ok
+test comparable_stdout_tests::line_without_newline_is_preserved ... ok
+test output_comparison_keeps_non_utf8_bytes_and_plain_text_timers ... ok
+test comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged ... ok
+test comparable_stdout_tests::malformed_timer_is_left_unchanged ... ok
+test libtest_duration_is_not_part_of_the_comparison ... ok
+test comparable_stdout_tests::fixed_workload_comparison_is_stable ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

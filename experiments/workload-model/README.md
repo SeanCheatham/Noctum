@@ -46,6 +46,36 @@ against the saved coverage records. Existing tests also run in this phase.
 The model samples use temperature `0.2`. Later requests can produce different
 patches. These fixtures do not establish general model quality or native speed.
 
+## Harder checks
+
+The hard suite uses functions copied from Noctum. The fixture source records are
+in `fixtures/sources.json`. The function bodies are kept. The profile fixture uses
+the `anyhow` dependency and omits serialization derives that the parser does not need.
+
+| Fixture | Function | Additional checks |
+| --- | --- | --- |
+| UTF-8 | `tail_str` | Byte limits, character boundaries, four byte Unicode text |
+| Binary output | `comparable_stdout` | Malformed timers, CRLF, missing final newline |
+| Profile records | `parse_dump` | Missing totals, zero counts, unknown records |
+
+```bash
+python3 experiments/workload-model/run.py \
+  --binary target/release/noctum --suite hard --max-tests 64 \
+  --data-dir /path/to/data --output /path/to/new-hard-results --phase draft
+python3 experiments/workload-model/hard_check.py /path/to/new-hard-results
+python3 experiments/workload-model/run.py \
+  --binary target/release/noctum --suite hard --max-tests 64 \
+  --data-dir /path/to/data --output /path/to/new-hard-results --phase measure
+```
+
+Review the saved drafts before measurement. The worker must be ready.
+The higher scan limit permits measurement of all selected tests up to that limit.
+
+The fault checks use eight changes that keep the existing examples valid.
+Separate reference checks detect each fault. Inkling does not receive these checks
+or the fault definitions. The report shows which faults the added tests detect.
+Reference checks are removed before guest measurement.
+
 ## Measured results: 2026-11-26
 
 The pinned Q2 model produced three valid drafts after one patch construction fix.
@@ -80,3 +110,42 @@ checks; it does not bypass candidate selection.
 The [saved report](results/2026-11-26/report.json) contains model hashes, run settings,
 coverage records, and limits. The result directory also contains generated patches,
 review notes, native test output, fault check output, and guest measurement logs.
+
+## Harder results: 2026-11-26
+
+All three drafts applied and passed native tests. The generated test code was not
+edited. All 27 tests, including 22 added tests, passed two guest runs with equal
+counts. Each generated fixed workload mapped execution to its selected function.
+Source, index, HEAD, and branch references were kept.
+
+| Function | Added tests | Faults detected | Fixed workload instructions |
+| --- | ---: | ---: | ---: |
+| `tail_str` | 5 | 2 of 3 | 42,487 |
+| `comparable_stdout` | 7 | 2 of 2 | 4,858,798 |
+| `parse_dump` | 10 | 2 of 3 | 215,531 |
+
+All eight faults passed the existing examples. The separate reference checks
+detected all eight. The generated tests detected six and missed two:
+
+- A fault that returns an empty string for text with a four byte character.
+  The generated UTF-8 test uses a suffix that contains only ASCII characters.
+- A fault that drops profile blocks with a zero count. The generated parser tests
+  check missing totals and large values, but do not check a valid zero-count block.
+
+The existing UTF-8 and parser tests used at most 865 and 4,524 instructions in this
+run. Both were below the 10,000-instruction CPU floor. Their new fixed workloads
+were above that floor. The existing output comparison tests already had a workload
+above the floor. The generated tests added malformed timer and line-ending cases.
+The output comparison function needs sweep selection because its exclusive share
+is below one percent of the fixed workload total.
+
+The real worker memory acceptance test also passed. It used fixed model responses,
+not Inkling responses. Two accepted changes reduced allocation requests from 256
+to 192 to 128, and requested bytes from 65,536 to 49,152 to 32,768. The test checked
+saved coverage records and source preservation. These counters do not measure peak
+heap size or native elapsed time.
+
+The [harder report](results/2026-11-26-hard/report.json) records the complete fault
+matrix, generated tests, guest counts, source hashes, build hashes, and limits.
+Logs include the missed faults. This run shows useful added coverage, with gaps
+that still need explicit case selection and review.

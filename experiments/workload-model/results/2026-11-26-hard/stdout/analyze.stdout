@@ -1,0 +1,337 @@
+[
+  {
+    "file": "src/lib.rs",
+    "function": "comparable_stdout",
+    "line_start": 3,
+    "line_end": 34,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 4,
+          "in_loop": false,
+          "detail": "call to Vec::new; verify its type and cost"
+        },
+        {
+          "kind": "repeated_search",
+          "line": 15,
+          "in_loop": true,
+          "detail": "call to position; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "Vec::new",
+        "all",
+        "count",
+        "ends_with",
+        "extend_from_slice",
+        "filter",
+        "first",
+        "is_ascii_digit",
+        "is_some_and",
+        "iter",
+        "last",
+        "len",
+        "position",
+        "split_inclusive",
+        "starts_with",
+        "strip_suffix",
+        "usize::from",
+        "windows"
+      ],
+      "max_loop_depth": 1,
+      "is_test": false
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "libtest_duration_is_not_part_of_the_comparison",
+        "state": "ready",
+        "instructions": 50605,
+        "function_instructions": 176
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+        "state": "ready",
+        "instructions": 4858798,
+        "function_instructions": 8800
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+        "state": "insufficient_work",
+        "instructions": 5482,
+        "function_instructions": 114
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "output_comparison_keeps_non_utf8_bytes_and_plain_text_timers",
+        "state": "insufficient_work",
+        "instructions": 5026,
+        "function_instructions": 132
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+        "state": "insufficient_work",
+        "instructions": 4142,
+        "function_instructions": 70
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::crlf_line_ending_is_preserved",
+        "state": "insufficient_work",
+        "instructions": 3716,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::line_without_newline_is_preserved",
+        "state": "insufficient_work",
+        "instructions": 3681,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged",
+        "state": "insufficient_work",
+        "instructions": 2523,
+        "function_instructions": 32
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::empty_input_is_unchanged",
+        "state": "insufficient_work",
+        "instructions": 48,
+        "function_instructions": 29
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "output_comparison_keeps_non_utf8_bytes_and_plain_text_timers",
+    "line_start": 36,
+    "line_end": 43,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "output_comparison_keeps_non_utf8_bytes_and_plain_text_timers",
+        "state": "insufficient_work",
+        "instructions": 5026,
+        "function_instructions": 31
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "libtest_duration_is_not_part_of_the_comparison",
+    "line_start": 45,
+    "line_end": 52,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "libtest_duration_is_not_part_of_the_comparison",
+        "state": "ready",
+        "instructions": 50605,
+        "function_instructions": 28
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "comparable_stdout_tests::empty_input_is_unchanged",
+    "line_start": 59,
+    "line_end": 63,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::empty_input_is_unchanged",
+        "state": "insufficient_work",
+        "instructions": 48,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "comparable_stdout_tests::line_without_newline_is_preserved",
+    "line_start": 65,
+    "line_end": 70,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::line_without_newline_is_preserved",
+        "state": "insufficient_work",
+        "instructions": 3681,
+        "function_instructions": 8
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "comparable_stdout_tests::crlf_line_ending_is_preserved",
+    "line_start": 72,
+    "line_end": 77,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::crlf_line_ending_is_preserved",
+        "state": "insufficient_work",
+        "instructions": 3716,
+        "function_instructions": 8
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+    "line_start": 79,
+    "line_end": 87,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+        "state": "insufficient_work",
+        "instructions": 5482,
+        "function_instructions": 24
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged",
+    "line_start": 89,
+    "line_end": 93,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged",
+        "state": "insufficient_work",
+        "instructions": 2523,
+        "function_instructions": 8
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+    "line_start": 95,
+    "line_end": 101,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+        "state": "insufficient_work",
+        "instructions": 4142,
+        "function_instructions": 16
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+    "line_start": 103,
+    "line_end": 114,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 107,
+          "in_loop": false,
+          "detail": "call to Vec::new; verify its type and cost"
+        },
+        {
+          "kind": "allocation",
+          "line": 108,
+          "in_loop": false,
+          "detail": "call to Vec::new; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "Vec::new",
+        "black_box",
+        "comparable_stdout"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+        "state": "ready",
+        "instructions": 4858798,
+        "function_instructions": 915
+      }
+    ]
+  }
+]
