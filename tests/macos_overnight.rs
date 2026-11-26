@@ -1,5 +1,5 @@
 #![cfg(target_os = "macos")]
-use noctum::config::{Config, ModelQuant};
+use noctum::config::Config;
 use noctum::db::Database;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -76,12 +76,6 @@ async fn mac_cli_runs_a_full_overnight_pass() {
     git(&repo, &["add", "."]);
     git(&repo, &["commit", "-m", "Add fixture"]);
     let head = git(&repo, &["rev-parse", "HEAD"]);
-    let quant = ModelQuant::Q2;
-    let weights = noctum::lockfile::gguf_path(&data, quant);
-    std::fs::create_dir_all(weights.parent().unwrap()).unwrap();
-    if !weights.exists() {
-        std::fs::hard_link(noctum::lockfile::gguf_path(&cache, quant), &weights).unwrap();
-    }
     let runtime = noctum::lockfile::model_dir(&data);
     std::fs::create_dir_all(runtime.parent().unwrap()).unwrap();
     if !runtime.exists() {

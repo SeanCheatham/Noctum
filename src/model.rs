@@ -122,9 +122,9 @@ impl LlamaManager {
 
 impl Inferencer for LlamaManager {
     async fn complete(&self, messages: &[ChatMessage], cancel: &AtomicBool) -> Result<Completion> {
-        ensure_inference_resources(&self.data_dir, self.quant)?;
         let server = lockfile::server_path(&self.data_dir);
-        let gguf = lockfile::gguf_path(&self.data_dir, self.quant);
+        let gguf = lockfile::gguf_path(self.quant);
+        ensure_gguf_fits(&gguf)?;
         complete_with(&server, &gguf, messages, cancel).await
     }
 }
@@ -171,10 +171,6 @@ fn ensure_gguf_fits(gguf: &Path) -> Result<()> {
         );
     }
     Ok(())
-}
-
-fn ensure_inference_resources(data_dir: &Path, quant: ModelQuant) -> Result<()> {
-    ensure_gguf_fits(&lockfile::gguf_path(data_dir, quant))
 }
 
 async fn oneshot(
@@ -356,9 +352,7 @@ pub async fn pull(data_dir: &Path, quant: ModelQuant) -> Result<()> {
     let lock = ModelLock::load_quant(quant)?;
     std::fs::create_dir_all(data_dir)?;
     let free = free_bytes(data_dir)?;
-    let gguf = lockfile::gguf_path(data_dir, quant);
-    let model_present = gguf.is_file() && sha256_file(&gguf)? == lock.gguf_sha256;
-    let need = if model_present { 0 } else { lock.gguf_bytes }.saturating_add(512 * 1024 * 1024);
+    let need = 512 * 1024 * 1024;
     if free < need {
         bail!(
             "need {need} free bytes under {}, have {free}",
@@ -366,7 +360,7 @@ pub async fn pull(data_dir: &Path, quant: ModelQuant) -> Result<()> {
         );
     }
     std::fs::create_dir_all(lockfile::model_dir(data_dir))?;
-    std::fs::create_dir_all(data_dir.join("models"))?;
+    crate::model_cache::ensure(&lock).await?;
     download_verified(
         &lock.llama_cpp_url,
         &lockfile::archive_path(data_dir),
@@ -377,7 +371,6 @@ pub async fn pull(data_dir: &Path, quant: ModelQuant) -> Result<()> {
         &lockfile::archive_path(data_dir),
         &lockfile::model_dir(data_dir),
     )?;
-    download_verified(&lock.gguf_url, &gguf, &lock.gguf_sha256).await?;
     lockfile::verify_model(data_dir, quant)?;
     Ok(())
 }

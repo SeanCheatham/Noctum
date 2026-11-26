@@ -217,7 +217,7 @@ fn settings_page(config: &Config, saved: bool) -> SettingsTemplate {
         host: config.web.host.clone(),
         port: config.web.port,
         model_lock: model
-            .map(|lock| format!("{} {}", lock.llama_cpp_tag, lock.gguf_filename))
+            .map(|lock| format!("{} {}", lock.llama_cpp_tag, lock.gguf_repo_path))
             .unwrap_or_default(),
         qemu_lock: format!(
             "{} (Apple Containerization)",

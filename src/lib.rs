@@ -14,6 +14,7 @@ pub mod gate;
 pub mod hashutil;
 pub mod lockfile;
 pub mod model;
+mod model_cache;
 pub mod optimization;
 pub mod orchestrator;
 pub mod ports;

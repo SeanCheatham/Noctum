@@ -42,6 +42,10 @@ The default model is Inkling 2 Mini UD-Q2_K_XL. Its GGUF file is 9.14 GB. Noctum
 
 Set `quant = "q4"` in the `[model]` section of the application configuration to use UD-Q4_K_M on a host with more memory. Its GGUF file is 16.61 GB. Run `noctum model pull` after changing the quant. Q2 and Q4 use separate model files. Both use the pinned server. The resource checks apply to the selected quant.
 
+Model weights use the [Hugging Face cache](https://huggingface.co/docs/hub/local-cache). The default path is `~/.cache/huggingface/hub`, also on macOS. Other projects can use the same files. Set `HF_HUB_CACHE` to select the cache directory. Set `HF_HOME` to use `$HF_HOME/hub`. If neither variable is set, `XDG_CACHE_HOME` selects `$XDG_CACHE_HOME/huggingface/hub`. The lock file specifies the repository, commit, file path, size, and SHA-256 hash.
+
+Run `noctum model pull` to download model weights into the shared cache. Existing cache files do not need a network connection. The server package and check records stay in the Noctum data directory. `noctum model status` checks the model hash again. A model from another project can show `unverified` until this check completes.
+
 ## Install
 
 ```bash
