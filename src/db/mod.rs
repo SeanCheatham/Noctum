@@ -102,6 +102,16 @@ impl Database {
             sqlx::query("ALTER TABLE runs ADD COLUMN measurement_profile TEXT NOT NULL DEFAULT 'legacy-tb-v1'")
                 .execute(&self.pool).await?;
         }
+        let coverage_column: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM pragma_table_info('runs') WHERE name = 'coverage_json'",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        if coverage_column.is_none() {
+            sqlx::query("ALTER TABLE runs ADD COLUMN coverage_json TEXT")
+                .execute(&self.pool)
+                .await?;
+        }
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS test_baselines (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -398,6 +408,41 @@ impl Database {
                 .fetch_all(&self.pool)
                 .await?,
         )
+    }
+
+    pub async fn save_coverage(
+        &self,
+        run_id: i64,
+        report: &crate::coverage::CoverageReport,
+    ) -> Result<()> {
+        sqlx::query("UPDATE runs SET coverage_json = ? WHERE id = ?")
+            .bind(serde_json::to_string(report)?)
+            .bind(run_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn coverage_for_run(
+        &self,
+        run_id: i64,
+    ) -> Result<Option<crate::coverage::CoverageReport>> {
+        let column: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM pragma_table_info('runs') WHERE name = 'coverage_json'",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        if column.is_none() {
+            return Ok(None);
+        }
+        let json: Option<String> =
+            sqlx::query_scalar("SELECT coverage_json FROM runs WHERE id = ?")
+                .bind(run_id)
+                .fetch_optional(&self.pool)
+                .await?
+                .flatten();
+        json.map(|text| serde_json::from_str(&text).map_err(Into::into))
+            .transpose()
     }
 
     pub async fn insert_candidate(

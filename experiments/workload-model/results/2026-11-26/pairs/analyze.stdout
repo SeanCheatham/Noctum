@@ -1,0 +1,208 @@
+[
+  {
+    "file": "src/lib.rs",
+    "function": "equal_pairs",
+    "line_start": 3,
+    "line_end": 19,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "len",
+        "wrapping_add"
+      ],
+      "max_loop_depth": 2,
+      "is_test": false
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "equal_pairs_tests::fixed_performance_workload",
+        "state": "ready",
+        "instructions": 336169,
+        "function_instructions": 309352
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "encode_batch",
+        "state": "ready",
+        "instructions": 390210,
+        "function_instructions": 336289
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "equal_pairs_tests::all_distinct_input",
+        "state": "ready",
+        "instructions": 157660,
+        "function_instructions": 147982
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "pattern",
+    "line_start": 21,
+    "line_end": 30,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "len",
+        "wrapping_add",
+        "wrapping_mul"
+      ],
+      "max_loop_depth": 1,
+      "is_test": false
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "encode_batch",
+        "state": "ready",
+        "instructions": 390210,
+        "function_instructions": 832
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "encode_batch",
+    "line_start": 32,
+    "line_end": 40,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "equal_pairs",
+        "pattern",
+        "wrapping_add"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "encode_batch",
+        "state": "ready",
+        "instructions": 390210,
+        "function_instructions": 145
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "tiny_assert",
+    "line_start": 42,
+    "line_end": 47,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "equal_pairs_tests::empty_input",
+    "line_start": 54,
+    "line_end": 57,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "equal_pairs_tests::single_and_repeated_inputs",
+    "line_start": 59,
+    "line_end": 63,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "equal_pairs_tests::all_same_large_input",
+    "line_start": 65,
+    "line_end": 69,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "equal_pairs_tests::all_distinct_input",
+    "line_start": 71,
+    "line_end": 75,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "core::array::from_fn"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "equal_pairs_tests::all_distinct_input",
+        "state": "ready",
+        "instructions": 157660,
+        "function_instructions": 7
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "equal_pairs_tests::fixed_performance_workload",
+    "line_start": 77,
+    "line_end": 85,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "equal_pairs",
+        "wrapping_add"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "equal_pairs_tests::fixed_performance_workload",
+        "state": "ready",
+        "instructions": 336169,
+        "function_instructions": 71
+      }
+    ]
+  }
+]

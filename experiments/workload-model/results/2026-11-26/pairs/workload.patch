@@ -1,0 +1,46 @@
+diff --git a/src/lib.rs b/src/lib.rs
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -45,3 +45,42 @@
+     assert_eq!(equal_pairs(b"a"), 1);
+     assert_eq!(equal_pairs(b"aa"), 4);
+ }
++
++#[cfg(test)]
++mod equal_pairs_tests {
++    use super::equal_pairs;
++    use std::hint::black_box;
++
++    #[test]
++    fn empty_input() {
++        assert_eq!(black_box(equal_pairs(black_box(b""))), 0);
++    }
++
++    #[test]
++    fn single_and_repeated_inputs() {
++        assert_eq!(black_box(equal_pairs(black_box(b"a"))), 1);
++        assert_eq!(black_box(equal_pairs(black_box(b"aa"))), 4);
++    }
++
++    #[test]
++    fn all_same_large_input() {
++        let data = [7u8; 256];
++        assert_eq!(black_box(equal_pairs(black_box(&data))), 65536);
++    }
++
++    #[test]
++    fn all_distinct_input() {
++        let data: [u8; 256] = core::array::from_fn(|index| index as u8);
++        assert_eq!(black_box(equal_pairs(black_box(&data))), 256);
++    }
++
++    #[test]
++    fn fixed_performance_workload() {
++        let mut total = 0u64;
++        for _ in 0..8 {
++            let data = [3u8; 128];
++            total = total.wrapping_add(black_box(equal_pairs(black_box(&data))));
++        }
++        assert_eq!(total, 131072);
++    }
++}

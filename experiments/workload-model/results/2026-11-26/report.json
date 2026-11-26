@@ -1,0 +1,573 @@
+{
+  "started_at": "2026-11-26T20:49:09.416241+00:00",
+  "model": {
+    "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/Old_Support/Inkling-2-Mini-UD-Q2_K_XL.gguf_file",
+    "filename": "Inkling-2-Mini-UD-Q2_K_XL.gguf",
+    "sha256": "20292e8142b69535ca88a5d04439d0fdeb4dc698d44c002dca706dcf92901441",
+    "bytes": 9138715328
+  },
+  "model_lock_sha256": "79734b37503184db1644b40eadf90c4ee11f704d82a662fff4f167e5a534bd52",
+  "workload_source_sha256": "c595d9642521e46aef990eb2cabe5e566890ede5e6cfe8ab6c0a4cc3f96cab3d",
+  "binary_sha256": "24f2fec31a3643e8378efdbe094c935b7cf69119cde2e8db02050a2bd5f10d28",
+  "cases": {
+    "hex": {
+      "function": "hex_encode",
+      "source_sha256": "9917a7b6c77e91b498d22e5f76c2ac7ed76c8322a575c917e0f71feaaadc69b1",
+      "draft": {
+        "exit_code": 0,
+        "seconds": 128.74
+      },
+      "source_preserved": true,
+      "apply": {
+        "exit_code": 0,
+        "seconds": 0.01
+      },
+      "host_tests": {
+        "exit_code": 0,
+        "seconds": 0.99
+      },
+      "generated_tests": [
+        "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+        "hex_encode_workload_tests::empty_input_is_empty",
+        "hex_encode_workload_tests::fixed_workload_loop_count",
+        "hex_encode_workload_tests::large_deterministic_input_matches_repeat_pattern"
+      ],
+      "mutation_checks": [
+        {
+          "test": "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "hex_encode_workload_tests::empty_input_is_empty",
+          "wrong_result_detected": false
+        },
+        {
+          "test": "hex_encode_workload_tests::fixed_workload_loop_count",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "hex_encode_workload_tests::large_deterministic_input_matches_repeat_pattern",
+          "wrong_result_detected": true
+        }
+      ],
+      "wrong_result_detected": true,
+      "measure": {
+        "exit_code": 0,
+        "seconds": 24.66
+      },
+      "measurement_kept_source": true,
+      "baselines": [
+        {
+          "id": 1,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "hex_encode_workload_tests::fixed_workload_loop_count",
+          "status": "measured",
+          "insn_count": 38411291,
+          "stdout_sha256": "48408902784564bdb608cec71de2f6ec40d447b07a86ca3adac10069c8c71780",
+          "binary_sha256": "e6826f5645a8302c533cffee988c5a49f61a0b50c1f8676bde89f305cb04b069",
+          "wall_ms": 779,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 2,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "encode_batch",
+          "status": "measured",
+          "insn_count": 5785406,
+          "stdout_sha256": "2a74d02c8573606636f4789d1d8dd5c806799c69985c64bd1fdb75484ac6857d",
+          "binary_sha256": "e6826f5645a8302c533cffee988c5a49f61a0b50c1f8676bde89f305cb04b069",
+          "wall_ms": 684,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 3,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+          "status": "measured",
+          "insn_count": 10191,
+          "stdout_sha256": "00f827abba1b3155cf40d93d57f4b7b5b189039d2c4bc4b5671c1fde158b80a3",
+          "binary_sha256": "e6826f5645a8302c533cffee988c5a49f61a0b50c1f8676bde89f305cb04b069",
+          "wall_ms": 680,
+          "reason": null,
+          "memory_json": null
+        }
+      ],
+      "results_database": "/Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795726616437973000-59811/results.db",
+      "function_coverage": [
+        {
+          "file": "src/lib.rs",
+          "function": "hex_encode",
+          "workloads": [
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "hex_encode_workload_tests::fixed_workload_loop_count",
+              "state": "ready",
+              "instructions": 38411291,
+              "function_instructions": 53301
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "encode_batch",
+              "state": "ready",
+              "instructions": 5785406,
+              "function_instructions": 4820
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+              "state": "ready",
+              "instructions": 10191,
+              "function_instructions": 115
+            }
+          ]
+        }
+      ],
+      "generated_stable_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "hex_encode_workload_tests::fixed_workload_loop_count",
+          "state": "ready",
+          "instructions": 38411291,
+          "function_instructions": 53301
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+          "state": "ready",
+          "instructions": 10191,
+          "function_instructions": 115
+        }
+      ],
+      "generated_ready_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "hex_encode_workload_tests::fixed_workload_loop_count",
+          "state": "ready",
+          "instructions": 38411291,
+          "function_instructions": 53301
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+          "state": "ready",
+          "instructions": 10191,
+          "function_instructions": 115
+        }
+      ],
+      "target": "aarch64-unknown-linux-musl",
+      "measurement_profile": "ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=a9103337aac0cedb370f8457f6f541353356916d323c21aac5c7ceea33d55abc",
+      "analyze": {
+        "exit_code": 0,
+        "seconds": 0.04
+      },
+      "analyzed_coverage": "ready",
+      "generated_performance_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "hex_encode_workload_tests::fixed_workload_loop_count",
+          "state": "ready",
+          "instructions": 38411291,
+          "function_instructions": 53301
+        }
+      ]
+    },
+    "rotation": {
+      "function": "is_rotation",
+      "source_sha256": "7cf4127f651c7d3ddcddabdfe4eab45ba950a10cbc8cd11f211110f0620e7f5f",
+      "draft": {
+        "exit_code": 0,
+        "seconds": 129.88
+      },
+      "source_preserved": true,
+      "apply": {
+        "exit_code": 0,
+        "seconds": 0.01
+      },
+      "host_tests": {
+        "exit_code": 0,
+        "seconds": 0.89
+      },
+      "generated_tests": [
+        "rotation_tests::duplicate_bytes_rotation_is_true",
+        "rotation_tests::empty_inputs_are_rotation",
+        "rotation_tests::fixed_performance_workload",
+        "rotation_tests::large_input_non_rotation_is_false",
+        "rotation_tests::large_input_rotation_is_true",
+        "rotation_tests::mismatched_lengths_are_not_rotation",
+        "rotation_tests::single_byte_inputs"
+      ],
+      "mutation_checks": [
+        {
+          "test": "rotation_tests::duplicate_bytes_rotation_is_true",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "rotation_tests::empty_inputs_are_rotation",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "rotation_tests::fixed_performance_workload",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "rotation_tests::large_input_non_rotation_is_false",
+          "wrong_result_detected": false
+        },
+        {
+          "test": "rotation_tests::large_input_rotation_is_true",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "rotation_tests::mismatched_lengths_are_not_rotation",
+          "wrong_result_detected": false
+        },
+        {
+          "test": "rotation_tests::single_byte_inputs",
+          "wrong_result_detected": true
+        }
+      ],
+      "wrong_result_detected": true,
+      "measure": {
+        "exit_code": 0,
+        "seconds": 24.59
+      },
+      "measurement_kept_source": true,
+      "baselines": [
+        {
+          "id": 1,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "rotation_tests::fixed_performance_workload",
+          "status": "measured",
+          "insn_count": 16058232,
+          "stdout_sha256": "d15a71c751433af1c4f422073f62e5365236c96fa9f91a8b73cc3bcbec2244f7",
+          "binary_sha256": "7b26fda23d57eac173dd08a5ca0ebb37c7ffa1875592f4e4869616df21709f88",
+          "wall_ms": 710,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 2,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "encode_batch",
+          "status": "measured",
+          "insn_count": 224636,
+          "stdout_sha256": "e2327b86ab017a3d13cc86dd621c09a7073b3d8ac461040f6f482c1ab6084fbe",
+          "binary_sha256": "7b26fda23d57eac173dd08a5ca0ebb37c7ffa1875592f4e4869616df21709f88",
+          "wall_ms": 685,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 3,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "rotation_tests::large_input_rotation_is_true",
+          "status": "measured",
+          "insn_count": 571147,
+          "stdout_sha256": "d7a57f522b5f1d28f544fe06f189dd766d6d6f05a16344f9739fe970e9e1a46f",
+          "binary_sha256": "7b26fda23d57eac173dd08a5ca0ebb37c7ffa1875592f4e4869616df21709f88",
+          "wall_ms": 673,
+          "reason": null,
+          "memory_json": null
+        }
+      ],
+      "results_database": "/Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795726641193517000-61405/results.db",
+      "function_coverage": [
+        {
+          "file": "src/lib.rs",
+          "function": "is_rotation",
+          "workloads": [
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "rotation_tests::fixed_performance_workload",
+              "state": "ready",
+              "instructions": 16058232,
+              "function_instructions": 6720
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "encode_batch",
+              "state": "ready",
+              "instructions": 224636,
+              "function_instructions": 1002
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "rotation_tests::large_input_rotation_is_true",
+              "state": "ready",
+              "instructions": 571147,
+              "function_instructions": 51
+            }
+          ]
+        }
+      ],
+      "generated_stable_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "rotation_tests::fixed_performance_workload",
+          "state": "ready",
+          "instructions": 16058232,
+          "function_instructions": 6720
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "rotation_tests::large_input_rotation_is_true",
+          "state": "ready",
+          "instructions": 571147,
+          "function_instructions": 51
+        }
+      ],
+      "generated_ready_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "rotation_tests::fixed_performance_workload",
+          "state": "ready",
+          "instructions": 16058232,
+          "function_instructions": 6720
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "rotation_tests::large_input_rotation_is_true",
+          "state": "ready",
+          "instructions": 571147,
+          "function_instructions": 51
+        }
+      ],
+      "target": "aarch64-unknown-linux-musl",
+      "measurement_profile": "ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=a9103337aac0cedb370f8457f6f541353356916d323c21aac5c7ceea33d55abc",
+      "analyze": {
+        "exit_code": 0,
+        "seconds": 0.04
+      },
+      "analyzed_coverage": "ready",
+      "generated_performance_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "rotation_tests::fixed_performance_workload",
+          "state": "ready",
+          "instructions": 16058232,
+          "function_instructions": 6720
+        }
+      ]
+    },
+    "pairs": {
+      "function": "equal_pairs",
+      "source_sha256": "3888c6be08d3049431c7a0ec7c69d39b1010093d70cf3c50fb5eaa9e5c93874b",
+      "draft": {
+        "exit_code": 0,
+        "seconds": 147.47
+      },
+      "source_preserved": true,
+      "apply": {
+        "exit_code": 0,
+        "seconds": 0.01
+      },
+      "host_tests": {
+        "exit_code": 0,
+        "seconds": 0.94
+      },
+      "generated_tests": [
+        "equal_pairs_tests::all_distinct_input",
+        "equal_pairs_tests::all_same_large_input",
+        "equal_pairs_tests::empty_input",
+        "equal_pairs_tests::fixed_performance_workload",
+        "equal_pairs_tests::single_and_repeated_inputs"
+      ],
+      "mutation_checks": [
+        {
+          "test": "equal_pairs_tests::all_distinct_input",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "equal_pairs_tests::all_same_large_input",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "equal_pairs_tests::empty_input",
+          "wrong_result_detected": false
+        },
+        {
+          "test": "equal_pairs_tests::fixed_performance_workload",
+          "wrong_result_detected": true
+        },
+        {
+          "test": "equal_pairs_tests::single_and_repeated_inputs",
+          "wrong_result_detected": true
+        }
+      ],
+      "wrong_result_detected": true,
+      "measure": {
+        "exit_code": 0,
+        "seconds": 24.11
+      },
+      "measurement_kept_source": true,
+      "baselines": [
+        {
+          "id": 1,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "equal_pairs_tests::fixed_performance_workload",
+          "status": "measured",
+          "insn_count": 336169,
+          "stdout_sha256": "0b156312a1ae0d0b9c0c34fe5f61d3ec92325066c1691464a09d06be00570617",
+          "binary_sha256": "feec01b8e91bbbd77bc3600bbd6cc48a2d94916e2dad898ccc74e5f2de2ee093",
+          "wall_ms": 677,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 2,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "encode_batch",
+          "status": "measured",
+          "insn_count": 390210,
+          "stdout_sha256": "b240c2b21a56e736d7a8860d867a395c50eef3097b19a10bbb60247bb41490b0",
+          "binary_sha256": "feec01b8e91bbbd77bc3600bbd6cc48a2d94916e2dad898ccc74e5f2de2ee093",
+          "wall_ms": 678,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 3,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "equal_pairs_tests::all_distinct_input",
+          "status": "measured",
+          "insn_count": 157660,
+          "stdout_sha256": "f7fa29058b4678733e4045da5ef9d627b97ba150298d0ac9236c78b656a143d9",
+          "binary_sha256": "feec01b8e91bbbd77bc3600bbd6cc48a2d94916e2dad898ccc74e5f2de2ee093",
+          "wall_ms": 676,
+          "reason": null,
+          "memory_json": null
+        }
+      ],
+      "results_database": "/Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795726665878642000-62991/results.db",
+      "function_coverage": [
+        {
+          "file": "src/lib.rs",
+          "function": "equal_pairs",
+          "workloads": [
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "equal_pairs_tests::fixed_performance_workload",
+              "state": "ready",
+              "instructions": 336169,
+              "function_instructions": 309352
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "encode_batch",
+              "state": "ready",
+              "instructions": 390210,
+              "function_instructions": 336289
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "equal_pairs_tests::all_distinct_input",
+              "state": "ready",
+              "instructions": 157660,
+              "function_instructions": 147982
+            }
+          ]
+        }
+      ],
+      "generated_stable_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "equal_pairs_tests::fixed_performance_workload",
+          "state": "ready",
+          "instructions": 336169,
+          "function_instructions": 309352
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "equal_pairs_tests::all_distinct_input",
+          "state": "ready",
+          "instructions": 157660,
+          "function_instructions": 147982
+        }
+      ],
+      "generated_ready_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "equal_pairs_tests::fixed_performance_workload",
+          "state": "ready",
+          "instructions": 336169,
+          "function_instructions": 309352
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "equal_pairs_tests::all_distinct_input",
+          "state": "ready",
+          "instructions": 157660,
+          "function_instructions": 147982
+        }
+      ],
+      "target": "aarch64-unknown-linux-musl",
+      "measurement_profile": "ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=a9103337aac0cedb370f8457f6f541353356916d323c21aac5c7ceea33d55abc",
+      "analyze": {
+        "exit_code": 0,
+        "seconds": 0.04
+      },
+      "analyzed_coverage": "ready",
+      "generated_performance_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "equal_pairs_tests::fixed_performance_workload",
+          "state": "ready",
+          "instructions": 336169,
+          "function_instructions": 309352
+        }
+      ]
+    }
+  },
+  "host": {
+    "cpu": "Apple M4",
+    "memory_bytes": 17179869184,
+    "macos": "27.2.1"
+  },
+  "completed_at": "2026-11-26T20:58:11Z",
+  "settings": {
+    "context_tokens": 16384,
+    "reasoning_effort": "low",
+    "reasoning_budget": 2048,
+    "response_tokens": 8192,
+    "temperature": 0.2,
+    "guest_memory_mb": 512,
+    "max_measured_eligible_tests_per_case": 3
+  },
+  "initial_attempt": {
+    "case": "hex",
+    "completed_samples": 1,
+    "draft_passed": false,
+    "failure": "The proposed unified diff did not match an existing source line.",
+    "change": "The model now supplies new test code. Noctum constructs the patch.",
+    "other_attempts": "One rotation request was stopped before completion during this change."
+  },
+  "summary": {
+    "completed_samples_after_change": 3,
+    "drafts_passed": 3,
+    "new_tests": 16,
+    "new_tests_passed_native": 16,
+    "cases_detecting_wrong_result": 3,
+    "tests_detecting_wrong_result": 12,
+    "fixed_performance_workloads_passed_guest": 3,
+    "selected_tests_passed_guest": 9,
+    "guest_runs_per_selected_test": 2,
+    "source_preserved": true,
+    "limits": [
+      "Three small fixture crates were tested. General model quality is not established.",
+      "Only three eligible tests per crate were measured. All added tests ran natively.",
+      "Instruction counts do not establish native speed.",
+      "Hex and rotation spend most instructions in callees. Sweep selection can include these functions below the hot-function threshold."
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+
+running 1 test
+test rotation_tests::fixed_performance_workload ... FAILED
+
+failures:
+
+failures:
+    rotation_tests::fixed_performance_workload
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+
+thread 'rotation_tests::fixed_performance_workload' (1201154) panicked at src/lib.rs:78:9:
+assertion failed: black_box(all_true)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

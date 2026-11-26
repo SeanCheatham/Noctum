@@ -202,7 +202,7 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
                 &current,
                 "Reject this change.",
                 &diff,
-                Pair::Mismatch
+                Pair::Mismatch(Box::new(test.baseline.clone()))
             )
             .await
             .unwrap(),

@@ -1,0 +1,16 @@
+Workload draft
+
+File: src/lib.rs
+Function: hex_encode
+Source hash: 9b2d1901b33b3dde5f075f94d9195d10201567ffc11740dd7e4b59cb9d26d57e
+Tests: empty_input_is_empty, boundary_bytes_match_existing_format, large_deterministic_input_matches_repeat_pattern, fixed_workload_loop_count
+
+Model notes:
+Added deterministic Rust tests for hex_encode. Input cases: empty input; boundary bytes 0, 15, 16, 128, and 255; a large fixed 1024-byte input; and a fixed 100-iteration workload over a 256-byte input. Expected results come from the existing encode_batch test and the existing format!("{byte:02x}") behavior, not from an independent oracle. No invalid inputs are representable for this function because any byte slice is accepted. Limits: no clocks, network access, random input, unsafe code, new dependencies, ignored tests, or should_panic. The performance test uses a fixed loop count and checks output length only; it does not measure time. Review needed: confirm the large-input expected pattern and the fixed workload count are acceptable for this codebase.
+
+Review the inputs, expected results, loop counts, and function calls.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

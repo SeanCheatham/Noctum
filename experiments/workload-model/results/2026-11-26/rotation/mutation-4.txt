@@ -1,0 +1,15 @@
+
+running 1 test
+test rotation_tests::large_input_rotation_is_true ... FAILED
+
+failures:
+
+failures:
+    rotation_tests::large_input_rotation_is_true
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s
+
+
+thread 'rotation_tests::large_input_rotation_is_true' (1201160) panicked at src/lib.rs:56:9:
+assertion failed: black_box(result)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

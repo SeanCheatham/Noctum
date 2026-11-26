@@ -168,6 +168,55 @@ noctum analyze --repo /path/to/repo --json
 
 This command reads current tracked and non-ignored Rust files. It includes protected functions in the report and marks them as protected. It does not change source or create run history. The inventory includes functions without measurement workloads; these functions need representative workloads before optimization.
 
+### Workload coverage and test drafts
+
+`analyze` shows a coverage state for each function:
+
+| State | Meaning |
+| --- | --- |
+| Unknown | No current measurement records are available. |
+| No measured execution | The selected workloads did not map execution to this function. |
+| Insufficient work | A workload mapped this function, but its total instruction count was below the CPU floor. |
+| Unstable measurement | A workload mapped this function, but its two runs did not agree. |
+| Ready | A workload mapped this function, its two runs agreed, and its total count met the CPU floor. |
+
+These states describe measurement suitability. They do not establish complete behavior coverage. Source mapping can miss inlined code. A state of `Ready` does not establish that the inputs represent actual use. Memory goals can accept workloads below the CPU floor; this coverage report still uses the CPU floor.
+
+Each run saves function coverage before model requests. The report includes functions below the hot-function threshold and functions in protected paths. It records the workload name, harness, total count, and mapped function count. If several workloads reach a function, `Ready` takes priority, then `Insufficient work`, then `Unstable measurement`. JSON output keeps each workload result.
+
+By default, `analyze` reads the latest run in `perf.db`. To read a manual measurement report, select its database:
+
+```bash
+noctum measure --test encode_batch
+noctum analyze --results /path/to/measurements/RUN_NAME/results.db
+noctum analyze --results /path/to/measurements/RUN_NAME/results.db --json
+```
+
+Source files, fixtures, and configuration must match the saved input hash. The CPU floor and target must also match. Changed inputs or an old run without coverage records give `Unknown`. The command reads history without database changes. It does not start the worker or model.
+
+To create a workload draft for a function, use its file and full function path from `analyze`:
+
+```bash
+noctum workload --file src/codec.rs --function encode \
+  --output /tmp/encode-workload \
+  --instructions 'Use the existing empty-input test as the source for the expected result.'
+```
+
+This command needs the local model. It does not need repository registration or a prepared worker. It uses the same run lock as measurement and optimization. The output directory must be new, and its parent must exist.
+
+The model receives the selected source file, including nearby tests, and the user notes. Files and notes must fit within the workload context limit. The model supplies new test code. Noctum constructs a patch that appends test modules and keeps all existing source unchanged. Protected files are refused. The command checks Rust syntax, test attributes, assertions, a named call to the selected function, and patch application. These checks do not resolve call targets or establish that expected results are correct.
+
+The output contains `workload.patch` and `review.txt`. Review the input cases, sources for expected results, function calls, and fixed loop counts. The draft has not been built or measured. After review, apply it and measure each added test:
+
+```bash
+git apply --check --recount /tmp/encode-workload/workload.patch
+git apply --recount /tmp/encode-workload/workload.patch
+noctum measure --test NAME
+noctum analyze --results /path/to/measurements/RUN_NAME/results.db
+```
+
+`measure` builds the working source and checks two guest runs. Check that the selected function has mapped execution in the saved coverage report. Keep behavior checks and performance workloads distinct when they need different inputs or assertions. Commit reviewed workloads before an optimization run.
+
 ### Memory measurements and acceptance
 
 The `memory` and `balanced` goals enable a measurement allocator in the fence crate. The allocator delegates to Rust's system allocator. It counts successful allocation and zeroed-allocation requests inside the fence, plus successful reallocation requests. A reallocation counts as one request and its full new requested size. Deallocation does not reduce total allocated bytes. Counters cover the measured process, including its Rust threads. Allocations in other processes or through separate native allocators are excluded. Libtest can allocate on another thread during this window. A fixed `harness = false` benchmark can isolate a single-threaded workload more closely.

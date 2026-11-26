@@ -40,6 +40,7 @@ fn analyze_reads_working_source_without_runtime_or_registration() {
     );
     let functions: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
     assert_eq!(functions[0]["function"], "work");
+    assert_eq!(functions[0]["coverage"], "unknown");
     assert_eq!(functions[0]["analysis"]["findings"][0]["kind"], "copy");
     assert_eq!(functions[0]["analysis"]["findings"][0]["in_loop"], true);
     assert!(!root.join("data").exists());

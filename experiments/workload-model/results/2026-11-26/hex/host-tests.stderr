@@ -1,0 +1,4 @@
+   Compiling workload-hex v0.1.0 (/private/tmp/noctum-workload-code-20261126/hex/repo)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.56s
+     Running unittests src/lib.rs (target/debug/build/workload-hex/758b139e426a3340/out/workload_hex-758b139e426a3340)
+   Doc-tests workload_hex

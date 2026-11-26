@@ -260,6 +260,8 @@ pub struct FunctionReport {
     pub line_end: usize,
     pub protected: bool,
     pub analysis: FunctionAnalysis,
+    pub coverage: crate::coverage::CoverageState,
+    pub workloads: Vec<crate::coverage::WorkloadEvidence>,
 }
 
 pub async fn inventory(root: &Path, protected: &[String]) -> Result<Vec<FunctionReport>> {
@@ -271,6 +273,8 @@ pub async fn inventory(root: &Path, protected: &[String]) -> Result<Vec<Function
                     .iter()
                     .any(|pattern| glob_match::glob_match(pattern, &file)),
                 analysis: analyze(&span.source, span.line_start),
+                coverage: crate::coverage::CoverageState::Unknown,
+                workloads: Vec::new(),
                 file: file.clone(),
                 function: span.path,
                 line_start: span.line_start,

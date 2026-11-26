@@ -1,0 +1,15 @@
+
+running 5 tests
+test hex_encode_workload_tests::empty_input_is_empty ... ok
+test hex_encode_workload_tests::boundary_bytes_match_existing_format ... ok
+test hex_encode_workload_tests::large_deterministic_input_matches_repeat_pattern ... ok
+test encode_batch ... ok
+test hex_encode_workload_tests::fixed_workload_loop_count ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

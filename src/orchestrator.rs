@@ -224,6 +224,13 @@ where
         if !self.proceed(opts) {
             return self.close(run_id, dest, "ok", None).await;
         }
+        let mut coverage = crate::coverage::CoverageReport::new(
+            dest,
+            self.execution.target().triple(),
+            &self.measurement_profile().await?,
+            self.config.gate.min_insn_delta,
+        )
+        .await?;
         let built = match self.select_and_build(dest, repo_config).await {
             Ok(built) => built,
             Err(err) => {
@@ -237,8 +244,9 @@ where
         }
         self.phase("measuring", &repo.name).await;
         let mut measured = self
-            .baseline(run_id, dest, repo_config, &built, opts)
+            .baseline(run_id, dest, repo_config, &built, opts, &mut coverage)
             .await?;
+        self.db.save_coverage(run_id, &coverage).await?;
         if opts.measurement_only {
             return self.close(run_id, dest, "ok", None).await;
         }
@@ -397,8 +405,10 @@ where
         repo_config: &RepoConfig,
         built: &BuildSet,
         opts: &RunOptions,
+        coverage: &mut crate::coverage::CoverageReport,
     ) -> Result<Vec<ScoredTest>> {
         let mut scored = Vec::new();
+        let spans = collect_spans(dest).await?;
         let mut eligible = 0u32;
         for (name, reason) in &built.bench_skips {
             let reason = crate::skip::explain("skipped_env", Some(reason));
@@ -448,7 +458,8 @@ where
                     )
                     .await?;
                 }
-                Pair::Mismatch => {
+                Pair::Mismatch(measurement) => {
+                    self.record_coverage(dest, &spans, coverage, test, &measurement, false)?;
                     self.store_baseline(
                         run_id,
                         test,
@@ -461,6 +472,7 @@ where
                     .await?;
                 }
                 Pair::Match(measurement) => {
+                    self.record_coverage(dest, &spans, coverage, test, &measurement, true)?;
                     let status = if measurement.dump.error.is_some() || measurement.total == 0 {
                         "skipped_fail"
                     } else if !self.config.optimization.measures_memory()
@@ -504,6 +516,29 @@ where
             }
         }
         Ok(scored)
+    }
+
+    fn record_coverage(
+        &self,
+        dest: &Path,
+        spans: &HashMap<String, Vec<crate::selector::FnSpan>>,
+        coverage: &mut crate::coverage::CoverageReport,
+        test: &LinkedTest,
+        measurement: &Measurement,
+        stable: bool,
+    ) -> Result<()> {
+        let elf = std::fs::read(&test.executable)?;
+        let located = locate_dump(&elf, measurement)?;
+        coverage.record(
+            dest,
+            spans,
+            &located,
+            measurement,
+            &test.logical,
+            &test.score_name,
+            stable,
+        );
+        Ok(())
     }
 
     async fn rank(
@@ -856,7 +891,7 @@ where
         };
         let measurement = match pair {
             Pair::Match(measurement) => measurement,
-            Pair::Mismatch => {
+            Pair::Mismatch(_) => {
                 self.reset(dest, base, repo_config).await?;
                 self.reject(
                     pick,
@@ -1339,7 +1374,7 @@ where
                         || measurement.total >= self.config.gate.min_insn_delta;
                     test.baseline = measurement;
                 }
-                Pair::Mismatch => {
+                Pair::Mismatch(_) => {
                     tracing::warn!("rebaseline of {label} disagreed; stopping further candidates");
                     return Ok(false);
                 }
@@ -1522,7 +1557,7 @@ where
                     .sum::<u64>()
             };
             tracing::warn!(test = %test.score_name, first_count = first.total, second_count = second.total, first_application_count = application_count(&first), second_application_count = application_count(&second), output_matched = comparable_stdout(&first.stdout) == comparable_stdout(&second.stdout), "measurement runs disagreed");
-            Ok(Pair::Mismatch)
+            Ok(Pair::Mismatch(Box::new(first)))
         }
     }
 
@@ -1778,7 +1813,7 @@ enum Proposal {
 
 enum Pair {
     Match(Measurement),
-    Mismatch,
+    Mismatch(Box<Measurement>),
     Fail(String),
 }
 

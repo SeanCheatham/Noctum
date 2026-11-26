@@ -1,0 +1,17 @@
+
+running 1 test
+test equal_pairs_tests::single_and_repeated_inputs ... FAILED
+
+failures:
+
+failures:
+    equal_pairs_tests::single_and_repeated_inputs
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+thread 'equal_pairs_tests::single_and_repeated_inputs' (1201387) panicked at src/lib.rs:47:9:
+assertion `left == right` failed
+  left: 0
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

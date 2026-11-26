@@ -1,0 +1,10 @@
+Log: /Users/sean/Library/Application Support/com.noctum.noctum/logs/run-1795726665878642000-62991.log
+[0s] Prepare measurement of working source
+[0s] preparing: Prepare measurement tools
+[4s] building: measurement
+2026-11-26T20:57:53.570355Z  INFO read active test inventory tests=7
+[11s] measuring: unittests src/lib.rs :: equal_pairs_tests::fixed_performance_workload
+[16s] measuring: unittests src/lib.rs :: encode_batch
+[20s] measuring: unittests src/lib.rs :: equal_pairs_tests::all_distinct_input
+Results: /Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795726665878642000-62991/report.txt
+[24s] Command completed

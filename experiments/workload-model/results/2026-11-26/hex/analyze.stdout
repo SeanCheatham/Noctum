@@ -1,0 +1,173 @@
+[
+  {
+    "file": "src/lib.rs",
+    "function": "hex_encode",
+    "line_start": 1,
+    "line_end": 8,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 3,
+          "in_loop": false,
+          "detail": "call to String::new; verify its type and cost"
+        },
+        {
+          "kind": "growth",
+          "line": 5,
+          "in_loop": true,
+          "detail": "call to push_str; verify its type and cost"
+        },
+        {
+          "kind": "allocation",
+          "line": 5,
+          "in_loop": true,
+          "detail": "allocation macro; expansion is not analyzed"
+        }
+      ],
+      "calls": [
+        "String::new",
+        "push_str"
+      ],
+      "max_loop_depth": 1,
+      "is_test": false
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "hex_encode_workload_tests::fixed_workload_loop_count",
+        "state": "ready",
+        "instructions": 38411291,
+        "function_instructions": 53301
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "encode_batch",
+        "state": "ready",
+        "instructions": 5785406,
+        "function_instructions": 4820
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+        "state": "ready",
+        "instructions": 10191,
+        "function_instructions": 115
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "encode_batch",
+    "line_start": 10,
+    "line_end": 18,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "encode_batch",
+        "state": "ready",
+        "instructions": 5785406,
+        "function_instructions": 396
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "hex_encode_workload_tests::empty_input_is_empty",
+    "line_start": 25,
+    "line_end": 29,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+    "line_start": 31,
+    "line_end": 40,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "hex_encode_workload_tests::boundary_bytes_match_existing_format",
+        "state": "ready",
+        "instructions": 10191,
+        "function_instructions": 68
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "hex_encode_workload_tests::large_deterministic_input_matches_repeat_pattern",
+    "line_start": 42,
+    "line_end": 47,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 45,
+          "in_loop": false,
+          "detail": "allocation macro; expansion is not analyzed"
+        }
+      ],
+      "calls": [
+        "repeat"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "hex_encode_workload_tests::fixed_workload_loop_count",
+    "line_start": 49,
+    "line_end": 58,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "hex_encode",
+        "len"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "hex_encode_workload_tests::fixed_workload_loop_count",
+        "state": "ready",
+        "instructions": 38411291,
+        "function_instructions": 819
+      }
+    ]
+  }
+]

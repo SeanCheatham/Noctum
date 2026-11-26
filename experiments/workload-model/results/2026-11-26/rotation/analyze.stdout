@@ -1,0 +1,291 @@
+[
+  {
+    "file": "src/lib.rs",
+    "function": "is_rotation",
+    "line_start": 1,
+    "line_end": 16,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 10,
+          "in_loop": true,
+          "detail": "call to collect; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "chain",
+        "collect",
+        "copied",
+        "is_empty",
+        "iter",
+        "len",
+        "skip",
+        "take"
+      ],
+      "max_loop_depth": 1,
+      "is_test": false
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "rotation_tests::fixed_performance_workload",
+        "state": "ready",
+        "instructions": 16058232,
+        "function_instructions": 6720
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "encode_batch",
+        "state": "ready",
+        "instructions": 224636,
+        "function_instructions": 1002
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "rotation_tests::large_input_rotation_is_true",
+        "state": "ready",
+        "instructions": 571147,
+        "function_instructions": 51
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "encode_batch",
+    "line_start": 18,
+    "line_end": 29,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 25,
+          "in_loop": true,
+          "detail": "call to collect; verify its type and cost"
+        },
+        {
+          "kind": "allocation",
+          "line": 26,
+          "in_loop": true,
+          "detail": "call to collect; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "chain",
+        "collect",
+        "copied",
+        "iter"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "encode_batch",
+        "state": "ready",
+        "instructions": 224636,
+        "function_instructions": 221
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "rotation_tests::empty_inputs_are_rotation",
+    "line_start": 36,
+    "line_end": 40,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "is_rotation"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "rotation_tests::single_byte_inputs",
+    "line_start": 42,
+    "line_end": 48,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "is_rotation"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "rotation_tests::mismatched_lengths_are_not_rotation",
+    "line_start": 50,
+    "line_end": 54,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "is_rotation"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "rotation_tests::duplicate_bytes_rotation_is_true",
+    "line_start": 56,
+    "line_end": 62,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "is_rotation"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "rotation_tests::large_input_rotation_is_true",
+    "line_start": 64,
+    "line_end": 71,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 66,
+          "in_loop": false,
+          "detail": "call to collect; verify its type and cost"
+        },
+        {
+          "kind": "allocation",
+          "line": 68,
+          "in_loop": false,
+          "detail": "call to collect; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "black_box",
+        "chain",
+        "collect",
+        "copied",
+        "is_rotation",
+        "iter",
+        "map"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "rotation_tests::large_input_rotation_is_true",
+        "state": "ready",
+        "instructions": 571147,
+        "function_instructions": 902
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "rotation_tests::large_input_non_rotation_is_false",
+    "line_start": 73,
+    "line_end": 80,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 75,
+          "in_loop": false,
+          "detail": "call to collect; verify its type and cost"
+        },
+        {
+          "kind": "copy",
+          "line": 76,
+          "in_loop": false,
+          "detail": "call to clone; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "black_box",
+        "clone",
+        "collect",
+        "is_rotation",
+        "map",
+        "wrapping_add"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "no_measured_execution",
+    "workloads": []
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "rotation_tests::fixed_performance_workload",
+    "line_start": 82,
+    "line_end": 93,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 85,
+          "in_loop": false,
+          "detail": "call to collect; verify its type and cost"
+        },
+        {
+          "kind": "allocation",
+          "line": 87,
+          "in_loop": false,
+          "detail": "call to collect; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "black_box",
+        "chain",
+        "collect",
+        "copied",
+        "is_rotation",
+        "iter",
+        "map"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "rotation_tests::fixed_performance_workload",
+        "state": "ready",
+        "instructions": 16058232,
+        "function_instructions": 323
+      }
+    ]
+  }
+]

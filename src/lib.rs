@@ -5,6 +5,7 @@
 pub mod analysis;
 pub mod builder;
 pub mod config;
+pub mod coverage;
 pub mod daemon;
 pub mod db;
 pub mod diffcheck;
@@ -27,6 +28,7 @@ pub mod target;
 pub mod web;
 #[cfg(feature = "worker")]
 pub mod worker;
+pub mod workload;
 pub mod worktree;
 
 use std::path::PathBuf;

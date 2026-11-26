@@ -1,0 +1,17 @@
+
+running 1 test
+test hex_encode_workload_tests::fixed_workload_loop_count ... FAILED
+
+failures:
+
+failures:
+    hex_encode_workload_tests::fixed_workload_loop_count
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+thread 'hex_encode_workload_tests::fixed_workload_loop_count' (1200929) panicked at src/lib.rs:51:9:
+assertion `left == right` failed
+  left: 0
+ right: 51200
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

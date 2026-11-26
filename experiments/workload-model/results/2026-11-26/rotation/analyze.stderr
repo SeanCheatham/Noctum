@@ -1,0 +1,2 @@
+Coverage from run 1. Target: aarch64-unknown-linux-musl. Counter profile: ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=a9103337aac0cedb370f8457f6f541353356916d323c21aac5c7ceea33d55abc.
+Coverage applies to mapped execution in the selected workloads. It does not establish complete behavior coverage.

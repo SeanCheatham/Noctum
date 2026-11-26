@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Workload requests supply new test code. Noctum constructs the patch to prevent model errors when it copies source lines. Three real Inkling Q2 samples passed native and guest checks.
 - A diff that lowers a fixed `for` bound rejects that candidate and is not sampled again. A host-suite failure still gets its one repair.
 - The real-pass harness does not draw another sample after a diff that drops or rewrites an assertion, or after a host failure whose diff deletes the nested scan the assertion observes. A rewrite that still walks the input can be sampled again.
 - A diff that rewrites an assertion in the measured test is rejected, as is one that drops the assertion. The prompt asks for a cheaper algorithm that returns the same value, and no longer tells the model to delete a computation the return value ignores.
@@ -24,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `noctum analyze` reports workload coverage from saved measurements. Changed source, fixtures, or configuration make the records stale.
+- `noctum workload` creates a test patch and review notes with the local model. It keeps existing source unchanged. Reviewed drafts can use the existing measurement command.
 - A listed bench with `harness = false` and `fn main` is measured and can be kept. Criterion, `#[bench]`, and the default harness stay skipped
 - The repository page lists each candidate's hot function, the fenced counts before and after the change, and whether the night kept it
 - The real-pass fixture counts equal byte pairs with a nested scan. The tests assert that count, so deleting the scan fails the host suite. A linear count of the same pairs still passes. The script keeps a commit only when the measured edit clears the gate

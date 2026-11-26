@@ -1,0 +1,17 @@
+
+running 1 test
+test hex_encode_workload_tests::boundary_bytes_match_existing_format ... FAILED
+
+failures:
+
+failures:
+    hex_encode_workload_tests::boundary_bytes_match_existing_format
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 4 filtered out; finished in 0.00s
+
+
+thread 'hex_encode_workload_tests::boundary_bytes_match_existing_format' (1200923) panicked at src/lib.rs:29:13:
+assertion `left == right` failed
+  left: ""
+ right: "00"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
