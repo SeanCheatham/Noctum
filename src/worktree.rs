@@ -195,6 +195,18 @@ pub async fn commit(
     author_name: &str,
     author_email: &str,
 ) -> Result<String> {
+    commit_current(worktree, paths, message, author_name, author_email).await?;
+    ensure_perf_branch(worktree).await?;
+    head_sha(worktree).await
+}
+
+pub(crate) async fn commit_current(
+    worktree: &Path,
+    paths: &[String],
+    message: &str,
+    author_name: &str,
+    author_email: &str,
+) -> Result<String> {
     if paths.is_empty() {
         bail!("commit has no paths");
     }
@@ -217,7 +229,6 @@ pub async fn commit(
     if !output.success {
         bail!("git commit failed: {}", output.combined());
     }
-    ensure_perf_branch(worktree).await?;
     head_sha(worktree).await
 }
 

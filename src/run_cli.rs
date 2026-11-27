@@ -16,7 +16,7 @@ use noctum::{repo_config::RepoConfig, runtime};
 #[derive(Clone)]
 pub struct CommandLog {
     file: Arc<Mutex<File>>,
-    path: PathBuf,
+    pub(super) path: PathBuf,
     started: Instant,
 }
 
@@ -41,7 +41,7 @@ impl CommandLog {
         })
     }
 
-    fn event(&self, message: &str) -> Result<()> {
+    pub(super) fn event(&self, message: &str) -> Result<()> {
         let line = format!("[{}s] {message}", self.started.elapsed().as_secs());
         eprintln!("{line}");
         writeln!(

@@ -172,6 +172,25 @@ noctum analyze --repo /path/to/repo --json
 
 This command reads current tracked and non-ignored Rust files. It includes protected functions in the report and marks them as protected. It does not change source or create run history. The inventory includes functions without measurement workloads; these functions need representative workloads before optimization.
 
+### Automatic overnight campaigns
+
+Run an automatic campaign from an initialized repository. Commit `noctum.toml` first. The campaign uses committed source and configuration:
+
+```sh
+noctum auto --for 8h
+noctum auto --repo /path/to/repo --for 30m
+```
+
+The default time limit is eight hours. Use whole hours (`h`), minutes (`m`), or seconds (`s`). Setup time counts toward the limit. At the limit, or on Control-C, Noctum requests a stop and completes cleanup. An active build or check can finish after the limit. The campaign can finish early when it has no further candidates.
+
+The campaign first measures existing workloads without optimization requests. It then requests workloads for eligible functions with unknown coverage, no measured execution, insufficient work, or unstable measurements. Functions with loops or memory findings have priority. It requests each function once per campaign. It does not request new workloads for functions with a usable measurement. After each workload attempt, it measures coverage again. Optimization requests start when no eligible coverage gap remains untried. A failed workload does not block optimizations of other functions. Accepted optimizations trigger another coverage check before the next optimization pass.
+
+New tests must pass the package check and both measurement runs. At least one new workload must show stable execution of the selected function above the instruction floor. Failed drafts are rejected. Accepted workloads are added to the test selection when that selection is explicit. Optimization passes use sweep selection and the configured acceptance limits. Coverage here means measured execution in a usable workload. It does not establish complete behavior or branch coverage.
+
+Accepted workloads and optimizations are committed on `noctum/perf`. The user checkout stays unchanged. Workload assertions and expected results are accepted without prior human review. Review these results in the morning before applying the commits.
+
+The command prints its log and report paths. Each campaign saves `report.txt` and `report.json` under `campaigns/AUTO_NAME/` in the data directory. The report lists all optimization trials, workload results, and accepted commits in dependency order, with Git review and application commands. Workload directories keep the draft patch, model notes, package check output, and coverage records. The campaign uses the same run lock as the daemon and manual commands.
+
 ### Workload coverage and test drafts
 
 `analyze` shows a coverage state for each function:

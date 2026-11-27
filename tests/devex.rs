@@ -82,6 +82,39 @@ fn stdout(output: &Output) -> String {
     String::from_utf8(output.stdout.clone()).unwrap()
 }
 
+#[test]
+fn auto_rejects_invalid_durations_before_setup() {
+    let fixture = Fixture::single();
+    for value in ["0h", "8", "18446744073709551615h"] {
+        let output = fixture.cli(&["auto", "--for", value]);
+        assert!(!output.status.success());
+        assert!(!fixture.config.database_path().exists());
+    }
+    let help = fixture.cli(&["auto", "--help"]);
+    assert!(help.status.success());
+    assert!(stdout(&help).contains("--for"));
+}
+
+#[test]
+fn auto_uses_the_shared_run_lock_before_model_setup() {
+    let fixture = Fixture::single();
+    let output = fixture.cli(&["init"]);
+    assert!(output.status.success(), "{output:?}");
+    let directory = fixture.config.data_dir().join("runtime");
+    fs::create_dir_all(&directory).unwrap();
+    let lease = fs::File::create(directory.join("pass.lock")).unwrap();
+    lease.try_lock().unwrap();
+    let before = fixture.git(&["status", "--porcelain"]);
+    let output = fixture.cli(&["auto", "--for", "8h"]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("already active"),
+        "{output:?}"
+    );
+    assert_eq!(fixture.git(&["status", "--porcelain"]), before);
+    assert!(!fixture.config.data_dir().join("campaigns").exists());
+}
+
 #[tokio::test]
 async fn init_finds_the_root_and_can_run_twice() {
     let fixture = Fixture::single();

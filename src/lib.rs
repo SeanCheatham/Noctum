@@ -4,6 +4,7 @@
 
 pub mod analysis;
 pub mod builder;
+pub mod campaign;
 pub mod config;
 pub mod coverage;
 pub mod daemon;

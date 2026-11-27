@@ -16,6 +16,7 @@ use noctum::runtime;
 use noctum::web::start_server;
 use noctum::AppState;
 
+mod auto_cli;
 mod devex;
 mod run_cli;
 mod workload_cli;
@@ -82,6 +83,14 @@ enum Command {
     },
     /// Daemon plus the localhost dashboard
     Start,
+    /// Run workload and optimization checks for morning review
+    Auto {
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Stop after this duration, including setup time
+        #[arg(long = "for", default_value = "8h", value_parser = noctum::campaign::parse_duration)]
+        duration: std::time::Duration,
+    },
     /// One pass, ignoring the window
     Run {
         #[arg(long, conflicts_with = "all")]
@@ -136,7 +145,7 @@ async fn main() -> Result<()> {
     let config = Config::load(cli.config.as_deref())?;
     let log = if matches!(
         &cli.command,
-        Some(Command::Run { .. } | Command::Measure { .. })
+        Some(Command::Run { .. } | Command::Measure { .. } | Command::Auto { .. })
     ) {
         Some(run_cli::CommandLog::new(&config)?)
     } else {
@@ -211,6 +220,9 @@ async fn main() -> Result<()> {
         Command::Doctor { repo } => devex::doctor(&config, &repo, cli.config.as_deref()).await,
         Command::Review { repo } => devex::review(&config, &repo, cli.config.as_deref()).await,
         Command::Start => start(config, config_path).await,
+        Command::Auto { repo, duration } => {
+            auto_cli::run(config, &repo, duration, log.unwrap()).await
+        }
         Command::Run {
             repo,
             all,

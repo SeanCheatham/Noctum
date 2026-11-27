@@ -59,7 +59,7 @@ pub struct Night<M, I, H> {
     pub measurer: M,
     pub inferencer: I,
     pub host: H,
-    execution: crate::runtime::Execution,
+    pub(crate) execution: crate::runtime::Execution,
     attempts: AtomicU32,
 }
 
@@ -175,11 +175,30 @@ where
         } else {
             head
         };
+        let result = self
+            .run_worktree(repo, opts, &dest, &repo_config, &source_sha)
+            .await;
+        if opts.measurement_only {
+            let removal = worktree::remove(&user_repo, &dest).await;
+            return result.map(|_| ()).and(removal);
+        }
+        result.map(|_| ())
+    }
+
+    /// Run checks on a prepared worktree. Keep the caller's source commit.
+    pub async fn run_worktree(
+        &self,
+        repo: &Repository,
+        opts: &RunOptions,
+        dest: &Path,
+        repo_config: &RepoConfig,
+        source_sha: &str,
+    ) -> Result<i64> {
         let run_id = self
             .db
             .insert_run(
                 repo.id,
-                &source_sha,
+                source_sha,
                 repo_config.package.as_deref(),
                 "ok",
                 self.window_key(opts).as_deref(),
@@ -191,10 +210,8 @@ where
         self.db
             .set_run_profile(run_id, &self.measurement_profile().await?)
             .await?;
-        let result = self
-            .after_sync(repo, opts, run_id, &user_repo, &dest, &repo_config)
-            .await;
-        let cleanup = worktree::restore_tracked(&dest, &repo_config.clean_paths).await;
+        let result = self.after_sync(repo, opts, run_id, dest, repo_config).await;
+        let cleanup = worktree::restore_tracked(dest, &repo_config.clean_paths).await;
         let result = result.and(cleanup);
         if let Err(err) = &result {
             let _ = self
@@ -202,11 +219,7 @@ where
                 .finish_run(run_id, "error", Some(&err.to_string()), None)
                 .await;
         }
-        if opts.measurement_only {
-            let removal = worktree::remove(&user_repo, &dest).await;
-            return result.and(removal);
-        }
-        result
+        result.map(|_| run_id)
     }
 
     async fn after_sync(
@@ -214,7 +227,6 @@ where
         repo: &Repository,
         opts: &RunOptions,
         run_id: i64,
-        user_repo: &Path,
         dest: &Path,
         repo_config: &RepoConfig,
     ) -> Result<()> {
@@ -276,7 +288,6 @@ where
         self.trials(repo, opts, run_id, dest, repo_config, &mut measured, &picks)
             .await?;
         self.close(run_id, dest, "ok", None).await?;
-        let _ = user_repo;
         Ok(())
     }
 
