@@ -5,10 +5,10 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-SRC="$ROOT/qemu/src"
+SRC="${NOCTUM_QEMU_SOURCE_DIR:-$ROOT/qemu/src}"
 OUT="$ROOT/qemu/out"
 STAGE="$OUT/stage"
-BUNDLE_ID="qemu-9.2.0-timer1-linux-6.12.10-ram-insn-v2"
+BUNDLE_ID="qemu-9.2.0-timer1-linux-6.12.10-ram-insn-v4"
 GUEST_CROSS_COMPILE="${GUEST_CROSS_COMPILE:-}"
 GUEST_ARCH=aarch64
 KERNEL_ARCH=arm64
@@ -75,6 +75,7 @@ need find
 need flex
 need bison
 need bc
+need patch
 
 jobs=$(nproc 2>/dev/null || echo 2)
 avail_kb=$(awk '/MemAvailable/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)
@@ -108,8 +109,14 @@ if old in source:
 elif 'icount_start_warp_timer();' in source:
     raise SystemExit('QEMU timer source does not match the pinned change')
 PY
-if [ ! -d "$SRC/linux-6.12.10" ]; then
-    tar -C "$SRC" -xf "$SRC/$KERNEL_TAR"
+kernel_key=$(sha256sum "$ROOT/qemu/patches/kernel-deterministic.patch" "$ROOT/qemu/$FRAGMENT" "$ROOT/qemu/build-bundle.sh" | sha256sum | cut -d ' ' -f 1)
+KERNEL_SRC="$SRC/linux-6.12.10-$kernel_key"
+if [ ! -f "$KERNEL_SRC/.noctum-source-ready" ]; then
+    rm -rf "$KERNEL_SRC"
+    mkdir -p "$KERNEL_SRC"
+    tar -C "$KERNEL_SRC" --strip-components=1 -xf "$SRC/$KERNEL_TAR"
+    patch --batch --fuzz=0 -p1 -d "$KERNEL_SRC" < "$ROOT/qemu/patches/kernel-deterministic.patch"
+    touch "$KERNEL_SRC/.noctum-source-ready"
 fi
 if [ ! -d "$SRC/busybox-1.36.1" ]; then
     tar -C "$SRC" -xf "$SRC/$BUSYBOX_TAR"
@@ -164,15 +171,17 @@ if [ ! -f "$STAGE/pc-bios/bios-256k.bin" ]; then
     exit 1
 fi
 
-if [ ! -f "$SRC/linux-6.12.10/$KERNEL_IMAGE" ]; then
+if [ ! -f "$KERNEL_SRC/$KERNEL_IMAGE" ]; then
     echo "configuring and building the kernel"
     (
-        cd "$SRC/linux-6.12.10"
+        cd "$KERNEL_SRC"
         make ARCH="$KERNEL_ARCH" CROSS_COMPILE="$GUEST_CROSS_COMPILE" tinyconfig
         ./scripts/kconfig/merge_config.sh -m .config "$ROOT/qemu/$FRAGMENT"
         make ARCH="$KERNEL_ARCH" CROSS_COMPILE="$GUEST_CROSS_COMPILE" olddefconfig
         for opt in \
             CONFIG_64BIT \
+            CONFIG_FUTEX \
+            CONFIG_NOCTUM_DETERMINISTIC \
             CONFIG_BLK_DEV_INITRD \
             CONFIG_RD_GZIP \
             CONFIG_BINFMT_ELF \
@@ -196,10 +205,22 @@ if [ ! -f "$SRC/linux-6.12.10/$KERNEL_IMAGE" ]; then
                 exit 1
             fi
         done
+        for opt in CONFIG_RANDOMIZE_BASE CONFIG_RANDOMIZE_KSTACK_OFFSET CONFIG_SLAB_FREELIST_RANDOM CONFIG_SHUFFLE_PAGE_ALLOCATOR; do
+            if grep -q "^${opt}=y$" .config; then
+                echo "kernel config must disable $opt" >&2
+                exit 1
+            fi
+        done
+        export KBUILD_BUILD_TIMESTAMP='2000-01-01 00:00:00 UTC'
+        export KBUILD_BUILD_USER=noctum
+        export KBUILD_BUILD_HOST=noctum
+        export KBUILD_BUILD_VERSION=1
         make ARCH="$KERNEL_ARCH" CROSS_COMPILE="$GUEST_CROSS_COMPILE" -j"$jobs" "${KERNEL_IMAGE##*/}"
     )
 fi
-cp "$SRC/linux-6.12.10/$KERNEL_IMAGE" "$STAGE/vmlinuz"
+cp "$KERNEL_SRC/$KERNEL_IMAGE" "$STAGE/vmlinuz"
+cp "$KERNEL_SRC/.config" "$STAGE/kernel.config"
+cp "$ROOT/qemu/patches/kernel-deterministic.patch" "$STAGE/kernel.patch"
 
 "${GUEST_CROSS_COMPILE}gcc" -std=c11 -static -O2 -Wall -Wextra -o "$OUT/runner" "$ROOT/qemu/runner/runner.c"
 
@@ -278,11 +299,11 @@ fi
 (
     cd "$STAGE"
     printf '%s\n' "$GUEST_ARCH" > ARCH
-    printf '%s\n' 'ram-insn-v2' > MEASUREMENT_VERSION
-    sha256sum ARCH MEASUREMENT_VERSION "$QEMU_BINARY" qemu-img noctum_profile.so vmlinuz initramfs.cpio.gz > MANIFEST
+    printf '%s\n' 'ram-insn-v4' > MEASUREMENT_VERSION
+    sha256sum ARCH MEASUREMENT_VERSION "$QEMU_BINARY" qemu-img noctum_profile.so vmlinuz kernel.config kernel.patch initramfs.cpio.gz > MANIFEST
     find pc-bios -type f | sort | xargs sha256sum >> MANIFEST
     tar -czf "$OUT/noctum-qemu-$BUNDLE_ID.tar.gz" \
-        ARCH MEASUREMENT_VERSION "$QEMU_BINARY" qemu-img noctum_profile.so vmlinuz initramfs.cpio.gz pc-bios MANIFEST
+        ARCH MEASUREMENT_VERSION "$QEMU_BINARY" qemu-img noctum_profile.so vmlinuz kernel.config kernel.patch initramfs.cpio.gz pc-bios MANIFEST
 )
 
 echo "bundle $OUT/noctum-qemu-$BUNDLE_ID.tar.gz"

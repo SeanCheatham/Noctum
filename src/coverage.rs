@@ -42,7 +42,7 @@ impl CoverageState {
             }
             Self::InsufficientWork => "Add a fixed workload with more runtime input.",
             Self::UnstableMeasurement => {
-                "Use fixed inputs and remove external state. Then measure again."
+                "Check the workload and the guest runtime. Then measure again."
             }
             Self::Ready => {
                 "The workload passed the measurement checks. Review its inputs and assertions."

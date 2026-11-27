@@ -53,11 +53,14 @@ def main():
 
             try:
                 assert call({"operation": "hello"})["protocolVersion"] == 1
+                rootfs = data / f"{shared.name}.ext4"
+                call({"operation": "unpack", "store": str(data / "store"), "image": IMAGE, "rootfs": str(rootfs), "rootfsSizeMb": 512})
                 start = {
                     "operation": "start",
                     "store": str(data / "store"),
                     "kernel": str(args.kernel.resolve(strict=True)),
                     "image": IMAGE,
+                    "rootfs": str(rootfs),
                     "memoryMb": 512,
                     "rootfsSizeMb": 512,
                     "network": args.network,
@@ -76,19 +79,29 @@ def main():
                 if args.network:
                     result = call({"operation": "exec", "arguments": ["/bin/sh", "-c", "wget -qO- http://example.com | head -c 80"], "timeoutSeconds": 30})
                     assert result["code"] == 0 and result["stdout"], result
+                persisted = RAW * 8192
+                result = call({"operation": "exec", "arguments": ["/bin/sh", "-c", "cat > /root/noctum-persisted"], "input": persisted, "timeoutSeconds": 20})
+                assert result["code"] == 0, result
                 call({"operation": "stop"})
                 call({"operation": "stop"})
                 source.write_bytes(bytes(RAW * 2))
                 second = call(start)
                 assert first["id"] != second["id"]
+                result = call({"operation": "exec", "arguments": ["cat", "/root/noctum-persisted"], "timeoutSeconds": 20})
+                assert result["stdout"] == persisted, result
                 result = call({"operation": "exec", "arguments": ["cat", "/input/input.bin"], "timeoutSeconds": 20})
                 assert result["stdout"] == RAW * 2, result
                 session_ids = {first["id"], second["id"]}
                 for _ in range(2, args.restart_count):
+                    persisted += RAW
+                    result = call({"operation": "exec", "arguments": ["/bin/sh", "-c", "cat > /root/noctum-persisted"], "input": persisted, "timeoutSeconds": 20})
+                    assert result["code"] == 0, result
                     call({"operation": "stop"})
                     current = call(start)
                     assert current["id"] not in session_ids
                     session_ids.add(current["id"])
+                    result = call({"operation": "exec", "arguments": ["cat", "/root/noctum-persisted"], "timeoutSeconds": 20})
+                    assert result["stdout"] == persisted, result
                     result = call({"operation": "exec", "arguments": ["cat", "/input/input.bin"], "timeoutSeconds": 20})
                     assert result["stdout"] == RAW * 2, result
                 if args.network:
@@ -105,7 +118,7 @@ def main():
                 process.stdout.close()
                 assert process.wait(timeout=25) == 0
                 elapsed = time.monotonic() - stopped
-                result = {"passed": True, "binary_io": RAW, "exit_code": 7, "read_only_share": True, "guest_network": args.network, "source_growth_after_restart": True, "new_session_id_after_restart": True, "worker_starts": len(session_ids), "repeated_stop": True, "pipe_closed_during_command": True, "stop_seconds": elapsed}
+                result = {"passed": True, "binary_io": RAW, "exit_code": 7, "read_only_share": True, "guest_network": args.network, "source_growth_after_restart": True, "rootfs_persistence": True, "new_session_id_after_restart": True, "worker_starts": len(session_ids), "repeated_stop": True, "pipe_closed_during_command": True, "stop_seconds": elapsed}
                 (data / "result.json").write_text(json.dumps(result, indent=2) + "\n")
                 print(json.dumps(result, indent=2))
             finally:

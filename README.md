@@ -285,11 +285,28 @@ A listed bench that uses Criterion, `#[bench]`, or the default harness is stored
 
 `features`, `all_features`, and `no_default_features` apply to measurement builds and package test suite checks. Use `no_default_features = true` when a default feature requires a service or a platform library that the worker cannot provide. Required features for the selected test must still be enabled.
 
-The worker uses counter version `ram-insn-v2`. It counts one QEMU callback before each guest instruction between the markers, including kernel instructions. A faulting instruction can count again when it is tried again. These counts are not hardware retirement counts. Each measurement starts a fresh guest with seed `1`, a fixed RTC date, and the VM clock. The guest has no host filesystem devices.
+The worker uses measurement profile `ram-insn-v4`. It counts one QEMU callback before each guest instruction between the markers, including kernel instructions. A faulting instruction can count again when it is tried again. These counts are not hardware retirement counts. Each measurement starts a fresh guest with seed `1`, a fixed RTC date, and the VM clock. The guest has no host filesystem devices.
+
+The measurement kernel enables `CONFIG_NOCTUM_DETERMINISTIC`. It uses a software counter for entropy samples from early boot, excludes interrupt timing and hardware random inputs from the RNG, and uses zero for the time sample at RNG initialization. The fixed boot seed supplies the seed material. The runner requires `/proc/sys/kernel/random/noctum_deterministic` to report `1`. The bundle includes the kernel patch and full configuration. Unsupported measurement versions are rejected. These changes require a new measurement profile; compare results only within the same profile.
+
+The worker cache image uses ext4 journaling. The helper flushes the guest before a stop and synchronizes the image after a stop.
+
+The kernel keeps the standard Linux RNG interfaces. Its random output is predictable and is for isolated measurements only. Application clocks still advance with QEMU virtual time. The patch does not establish repeatability for arbitrary thread schedules, undefined behavior, or programs that make decisions from elapsed time. Kernel work remains part of the count, and both measurement runs must still agree.
+
+To check startup randomness, `getrandom`, `/dev/urandom`, boot IDs, clocks, the ARM virtual counter, PMU access, process IDs, and memory mappings across cold boots:
+
+```sh
+NOCTUM_TEST_RUNTIME_DATA="/path/to/data" \
+  cargo test --test macos_determinism -- --ignored --nocapture
+```
+
+This check requires futex support and runs the probe on a child thread while its parent waits for it. Futex support lets lock waits and thread joins block instead of consuming CPU in a loop. The check changes untracked Finder metadata between runs. It repeats each executable with and without host CPU load. It also checks that startup and random bytes stay equal when the executable gains 128 KiB of read-only data. The kernel source cache uses patch and configuration hashes so a changed patch cannot reuse an earlier kernel build.
+
+Untracked `.DS_Store` files are excluded from source snapshots and guest inputs. Tracked fixtures with this name are kept.
 
 The guest gets tracked and non-ignored source files and the selected test binary in a RAM archive. Source files are read-only. Tests use the package working directory. Absolute source paths from `CARGO_MANIFEST_DIR` point to the guest source files. Links outside the repository are refused. Input size is limited to one quarter of `guest.memory_mb`. Combined output size is limited to 64 MiB. Output keeps all bytes.
 
-Run reports record the counter version, CPU model, guest memory, and guest manifest hash. Old bundles use `legacy-tb-v1`. History from another counter profile does not suppress a new trial or a scheduled run. Keep counts from different profiles separate.
+Run reports record the counter version, CPU model, guest memory, and guest manifest hash. History from another counter profile does not suppress a new trial or a scheduled run. Keep counts from different profiles separate.
 
 ## Project compatibility checks
 

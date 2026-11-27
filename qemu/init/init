@@ -1,29 +1,16 @@
 #!/bin/sh
-# Initramfs init. The ready snapshot is taken at the serial read, before 9p
-# is mounted, so a restored guest cannot reuse a stale page cache.
+# The input archive sets the working directory for each measurement.
 export PATH=/bin:/sbin
+export HOME=/ LANG=C LC_ALL=C TZ=UTC
+umask 022
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
 mount -t devtmpfs devtmpfs /dev
-mount -t tmpfs tmpfs /tmp
 echo 0 > /proc/sys/kernel/randomize_va_space
+echo '0 0 0 0' > /proc/sys/kernel/printk
 exec </dev/console >/dev/console 2>&1
-echo NOCTUM_READY
-read -r _noctum_go || {
-    echo NOCTUM_READ_FAIL
-    poweroff -f
-}
-mkdir -p /work /scratch
-if ! mount -t 9p -o trans=virtio,version=9p2000.L,msize=104857600,ro,cache=none work /work; then
-    echo NOCTUM_MOUNT_FAIL
-    poweroff -f
-fi
-if ! mount -t 9p -o trans=virtio,version=9p2000.L,msize=104857600,cache=none scratch /scratch; then
-    echo NOCTUM_MOUNT_FAIL
-    poweroff -f
-fi
-cd /work || cd /
-echo NOCTUM_RUN
-/bin/runner /scratch/job /scratch
-echo NOCTUM_DONE
+mount -o bind /work /work || poweroff -f
+mount -o remount,bind,ro /work || poweroff -f
+cd @WORKDIR@ || poweroff -f
+/bin/runner /scratch/job /scratch /dev/console
 poweroff -f

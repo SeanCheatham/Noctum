@@ -11,7 +11,7 @@ pub fn explain(status: &str, reason: Option<&str>) -> Option<String> {
     });
     let help = match (status, reason) {
         ("skipped_small", _) => "The count is repeatable. Use a larger fixed workload if optimization is necessary.",
-        ("skipped_nondet", _) => "Use fixed input and a fixed loop count. Remove clocks, random input, and external state from the measured code.",
+        ("skipped_nondet", _) => "Check the workload and the guest runtime. Counts can differ because of thread scheduling or unsupported system calls, even with fixed input.",
         (_, "skip_tests") => "Remove the matching skip_tests entry if this test should run.",
         (_, "ignore") => "Select an active test, or remove #[ignore] if the test should run.",
         (_, "should_panic") => "Use a separate test that returns normally.",

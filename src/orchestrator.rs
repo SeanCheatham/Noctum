@@ -1567,7 +1567,7 @@ where
                     .map(|(_, count)| count)
                     .sum::<u64>()
             };
-            tracing::warn!(test = %test.score_name, first_count = first.total, second_count = second.total, first_application_count = application_count(&first), second_application_count = application_count(&second), output_matched = comparable_stdout(&first.stdout) == comparable_stdout(&second.stdout), "measurement runs disagreed");
+            tracing::warn!(test = %test.score_name, first_count = first.total, second_count = second.total, first_input = %first.serial_log.lines().next().unwrap_or_default(), second_input = %second.serial_log.lines().next().unwrap_or_default(), first_application_count = application_count(&first), second_application_count = application_count(&second), output_matched = comparable_stdout(&first.stdout) == comparable_stdout(&second.stdout), "measurement runs disagreed");
             Ok(Pair::Mismatch(Box::new(first)))
         }
     }

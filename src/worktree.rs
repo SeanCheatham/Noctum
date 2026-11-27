@@ -67,11 +67,56 @@ pub async fn snapshot(repo: &Path, dest: &Path) -> Result<()> {
         ];
         for args in [
             vec!["read-tree", &head],
-            vec!["--work-tree", source, "add", "--all"],
+            vec!["--work-tree", source, "add", "--update"],
+            vec![
+                "--work-tree",
+                source,
+                "add",
+                "--all",
+                "--",
+                ".",
+                ":(exclude,glob)**/.DS_Store",
+            ],
         ] {
             let output = process::run(dest, "git", &args, &env, Duration::from_secs(120)).await;
             if !output.success {
                 bail!("cannot copy working source: {}", output.combined());
+            }
+        }
+        let tracked = process::run(
+            repo,
+            "git",
+            &[
+                "ls-files",
+                "--cached",
+                "-z",
+                "--",
+                ".DS_Store",
+                ":(glob)**/.DS_Store",
+            ],
+            &[],
+            Duration::from_secs(30),
+        )
+        .await;
+        if !tracked.success {
+            bail!(
+                "cannot list tracked source metadata: {}",
+                tracked.combined()
+            );
+        }
+        for path in tracked.stdout.split('\0').filter(|path| !path.is_empty()) {
+            if repo.join(path).symlink_metadata().is_ok() {
+                let output = process::run(
+                    dest,
+                    "git",
+                    &["--work-tree", source, "add", "--force", "--", path],
+                    &env,
+                    Duration::from_secs(30),
+                )
+                .await;
+                if !output.success {
+                    bail!("cannot copy tracked source metadata: {}", output.combined());
+                }
             }
         }
         let tree = process::run(dest, "git", &["write-tree"], &env, Duration::from_secs(30)).await;
@@ -367,6 +412,9 @@ mod tests {
     #[tokio::test]
     async fn snapshot_keeps_the_source_index_and_branches() {
         let repo = init_repo().await;
+        git(repo.path(), &["config", "core.excludesFile", "/dev/null"])
+            .await
+            .unwrap();
         let head = head_sha(repo.path()).await.unwrap();
         std::fs::write(repo.path().join("src.txt"), "staged\n").unwrap();
         git(repo.path(), &["add", "src.txt"]).await.unwrap();
@@ -374,6 +422,12 @@ mod tests {
         std::fs::write(repo.path().join("new.txt"), "new source\n").unwrap();
         std::fs::write(repo.path().join(".gitignore"), "ignored.txt\n").unwrap();
         std::fs::write(repo.path().join("ignored.txt"), "cache\n").unwrap();
+        std::fs::create_dir(repo.path().join("fixtures")).unwrap();
+        std::fs::write(repo.path().join(".DS_Store"), "Finder data").unwrap();
+        std::fs::write(repo.path().join("fixtures/.DS_Store"), "tracked fixture").unwrap();
+        git(repo.path(), &["add", "-f", "fixtures/.DS_Store"])
+            .await
+            .unwrap();
         let index = std::fs::read(repo.path().join(".git/index")).unwrap();
         let branches = git(repo.path(), &["show-ref", "--heads"])
             .await
@@ -388,6 +442,11 @@ mod tests {
         );
         assert!(wt.join("new.txt").is_file());
         assert!(!wt.join("ignored.txt").exists());
+        assert!(!wt.join(".DS_Store").exists());
+        assert_eq!(
+            std::fs::read_to_string(wt.join("fixtures/.DS_Store")).unwrap(),
+            "tracked fixture"
+        );
         assert_eq!(
             std::fs::read(repo.path().join(".git/index")).unwrap(),
             index
