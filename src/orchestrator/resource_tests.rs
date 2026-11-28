@@ -65,7 +65,7 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
     };
     config.optimization.goal = Goal::Memory;
     config.optimization.selection = Selection::Sweep;
-    let night = Night::new(db.clone(), config, NoMeasure, NoModel, NoHost)
+    let mut night = Night::new(db.clone(), config, NoMeasure, NoModel, NoHost)
         .with_execution(crate::runtime::Execution::Local);
     let hot = selector::function_spans(ORIGINAL).remove(0);
     let mut pick = Pick {
@@ -141,14 +141,77 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
         },
     };
     let key = night
-        .search_key(root.path(), &RepoConfig::default(), &pick.hot, &test)
+        .search_key(
+            root.path(),
+            &RepoConfig::default(),
+            &pick.hot,
+            &test,
+            std::slice::from_ref(&test),
+        )
         .unwrap();
+    let mut contexts = [
+        ScoredTest {
+            identity: test.identity.clone(),
+            baseline: test.baseline.clone(),
+            eligible: true,
+        },
+        ScoredTest {
+            identity: LinkedTest {
+                score_name: "other".into(),
+                ..test.identity.clone()
+            },
+            baseline: test.baseline.clone(),
+            eligible: false,
+        },
+    ];
+    let full_key = night
+        .search_key(
+            root.path(),
+            &RepoConfig::default(),
+            &pick.hot,
+            &test,
+            &contexts,
+        )
+        .unwrap();
+    assert_ne!(key, full_key);
+    contexts.reverse();
+    assert_eq!(
+        full_key,
+        night
+            .search_key(
+                root.path(),
+                &RepoConfig::default(),
+                &pick.hot,
+                &test,
+                &contexts
+            )
+            .unwrap()
+    );
+    contexts[0].baseline.total += 1;
+    assert_ne!(
+        full_key,
+        night
+            .search_key(
+                root.path(),
+                &RepoConfig::default(),
+                &pick.hot,
+                &test,
+                &contexts
+            )
+            .unwrap()
+    );
     let mut changed_config = RepoConfig::default();
     changed_config.features.push("other".into());
     assert_ne!(
         key,
         night
-            .search_key(root.path(), &changed_config, &pick.hot, &test)
+            .search_key(
+                root.path(),
+                &changed_config,
+                &pick.hot,
+                &test,
+                std::slice::from_ref(&test)
+            )
             .unwrap()
     );
     let replacement = ORIGINAL.replace(
@@ -175,7 +238,8 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
                 &base,
                 "Remove the copy.",
                 &diff,
-                Pair::Match(candidate)
+                Pair::Match(candidate.clone()),
+                RegressionFlow::Passed("Other stable workloads checked: 1 of 1.".into())
             )
             .await
             .unwrap(),
@@ -183,6 +247,7 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
     ));
     let accepted = db.trials_for_run(run).await.unwrap();
     assert_eq!(accepted[0].status, "accepted");
+    assert!(accepted[0].tool_output.as_ref().unwrap().contains("1 of 1"));
     assert!(accepted[0]
         .memory_after_json
         .as_ref()
@@ -203,7 +268,8 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
                 &current,
                 "Reject this change.",
                 &diff,
-                Pair::Mismatch(Box::new(test.baseline.clone()))
+                Pair::Mismatch(Box::new(test.baseline.clone())),
+                RegressionFlow::Passed(String::new())
             )
             .await
             .unwrap(),
@@ -214,4 +280,123 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
         replacement
     );
     assert_eq!(db.trials_for_run(run).await.unwrap()[1].status, "rejected");
+    for regression in [
+        RegressionFlow::Rejected(
+            "Workload regression: h :: other: instruction increase exceeds limit".into(),
+        ),
+        RegressionFlow::Stop,
+    ] {
+        std::fs::write(root.path().join("src/lib.rs"), ORIGINAL).unwrap();
+        let flow = night
+            .finish_measurement(
+                root.path(),
+                &RepoConfig::default(),
+                &test,
+                &pick,
+                &current,
+                "Keep the other workload unchanged.",
+                &diff,
+                Pair::Match(candidate.clone()),
+                regression,
+            )
+            .await
+            .unwrap();
+        assert!(matches!(flow, TrialFlow::Next | TrialFlow::Stop));
+        assert_eq!(worktree::head_sha(root.path()).await.unwrap(), current);
+        assert_eq!(
+            std::fs::read_to_string(root.path().join("src/lib.rs")).unwrap(),
+            replacement
+        );
+    }
+    let results = db.trials_for_run(run).await.unwrap();
+    assert_eq!(results.len(), 3);
+    assert!(results[2]
+        .reason
+        .as_ref()
+        .unwrap()
+        .contains("Workload regression"));
+    assert!(db.commit_for_trial(results[2].id).await.unwrap().is_none());
+    let other = ScoredTest {
+        identity: LinkedTest {
+            score_name: "other".into(),
+            ..test.identity.clone()
+        },
+        baseline: test.baseline.clone(),
+        eligible: false,
+    };
+    let stopped = RunOptions::manual(Arc::new(AtomicBool::new(true)));
+    let evidence = data.path().join("guard-check");
+    assert!(matches!(
+        night
+            .guard_workloads(
+                &stopped,
+                root.path(),
+                &RepoConfig::default(),
+                std::slice::from_ref(&other),
+                &pick,
+                &evidence
+            )
+            .await
+            .unwrap(),
+        RegressionFlow::Stop
+    ));
+    let saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(evidence.join("regressions.json")).unwrap()).unwrap();
+    assert_eq!(saved["complete"], false);
+    assert_eq!(saved["workloads"][0]["status"], "pending");
+    let running = RunOptions::manual(Arc::new(AtomicBool::new(false)));
+    assert!(matches!(
+        night
+            .guard_workloads(
+                &running,
+                root.path(),
+                &RepoConfig::default(),
+                &[],
+                &pick,
+                &evidence
+            )
+            .await
+            .unwrap(),
+        RegressionFlow::Passed(_)
+    ));
+    assert!(matches!(
+        night
+            .guard_workloads(
+                &running,
+                root.path(),
+                &RepoConfig::default(),
+                &[other],
+                &pick,
+                &evidence
+            )
+            .await
+            .unwrap(),
+        RegressionFlow::Rejected(_)
+    ));
+    let saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(evidence.join("regressions.json")).unwrap()).unwrap();
+    assert_eq!(saved["workloads"][0]["status"], "failed");
+    assert_eq!(worktree::head_sha(root.path()).await.unwrap(), current);
+    night.config.general.author_name.clear();
+    std::fs::write(root.path().join("src/lib.rs"), ORIGINAL).unwrap();
+    assert!(night
+        .finish_measurement(
+            root.path(),
+            &RepoConfig::default(),
+            &test,
+            &pick,
+            &current,
+            "Keep the proposal after a commit failure.",
+            &diff,
+            Pair::Match(candidate),
+            RegressionFlow::Passed("Other workloads passed.".into()),
+        )
+        .await
+        .is_err());
+    assert_eq!(db.trials_for_run(run).await.unwrap().len(), 3);
+    assert_eq!(worktree::head_sha(root.path()).await.unwrap(), current);
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("src/lib.rs")).unwrap(),
+        replacement
+    );
 }

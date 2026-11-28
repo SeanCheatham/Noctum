@@ -23,6 +23,7 @@ pub mod ports;
 pub mod process;
 pub mod profile;
 pub mod qemu;
+pub mod regression;
 pub mod repo_config;
 pub mod runtime;
 pub mod selector;

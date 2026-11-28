@@ -7,6 +7,30 @@ Noctum is a local overnight daemon for Rust repositories. While the machine is i
 
 The CPU score is the guest instruction count. Memory goals use successful Rust allocation requests or requested bytes. Wall-clock time is recorded for the dashboard and is never used to accept or reject.
 
+Before a new candidate is committed, Noctum rebuilds and measures the other
+stable workloads found in that pass. These checks include stable workloads
+below the optimization floor. Each workload must repeat its counts and output,
+keep its original output, and stay within its resource limits. CPU goals permit
+no instruction increase in another workload. Memory and balanced goals use the
+configured CPU and memory increase limits for each workload. No improvement
+floor applies to these other workloads.
+
+The check covers measured workloads in the current pass. It does not establish
+performance for unmeasured input. More workload checks can increase run time.
+Each proposal saves `regressions.json` with before and after counts, memory
+requests, output hashes, and check status. Accepted trials show the check count
+and evidence path in their tool output. If no other stable workload exists,
+the report states that only the selected workload was checked.
+
+Every workload measurement uses at least two runs. A larger
+`gate.measure_repeats` value increases that count. All runs must agree; a
+disagreement in a later repeat also rejects the measurement.
+
+A commit failure keeps the proposal incomplete. A later attempt must repeat
+the checks. Old accepted changes without commits remain available for review;
+Noctum does not apply their saved patches automatically. Search history includes
+the checked workload context. A changed workload can permit a new attempt.
+
 Version 0.2.0 replaces the earlier mutation-testing product. The old database is left unopened. There is no compatibility flag.
 
 ## What a night does
@@ -136,7 +160,7 @@ External test modules can use `file.rs`, `directory/mod.rs`, inline modules, and
 
 `measure` builds and measures the current working source in a separate detached worktree. The source includes staged changes, unstaged changes, and new files that Git does not ignore. Ignored files are excluded. The original branch, index, and working files are kept. Git stores the source snapshot as a commit object without creating a branch. The measurement worktree is removed after the run.
 
-Measurement uses the same static musl build, fence markers, guest target, and two-run count and output checks as an optimization run. Both output streams must match. Noctum excludes only the libtest duration from the standard output comparison. It does not request model completions or run the full test suite check. It does not need model files or repository registration. It needs a valid `noctum.toml` and the measurement runtime. Use `--test NAME` to select one test. Otherwise, the repository test list and scan limits apply. Counts below the optimization floor are reported and can be used for comparison.
+Measurement uses the same static musl build, fence markers, guest target, and repeated count and output checks as an optimization run. Both output streams must match. Noctum excludes only the libtest duration from the standard output comparison. It does not request model completions or run the full test suite check. It does not need model files or repository registration. It needs a valid `noctum.toml` and the measurement runtime. Use `--test NAME` to select one test. Otherwise, the repository test list and scan limits apply. Counts below the optimization floor are reported and can be used for comparison.
 
 Measurement reports are saved under `measurements/RUN_NAME/` in the data directory. `report.txt` contains the results, and `results.db` contains the measurement history. These reports are separate from optimization history. The data directory must be outside the source repository. Compare counts only for the same target and test workload.
 
@@ -252,7 +276,7 @@ noctum measure --test NAME
 noctum analyze --results /path/to/measurements/RUN_NAME/results.db
 ```
 
-`measure` builds the working source and checks two guest runs. Check that the selected function has mapped execution in the saved coverage report. Keep behavior checks and performance workloads distinct when they need different inputs or assertions. Commit reviewed workloads before an optimization run.
+`measure` builds the working source and checks at least two guest runs. Check that the selected function has mapped execution in the saved coverage report. Keep behavior checks and performance workloads distinct when they need different inputs or assertions. Commit reviewed workloads before an optimization run.
 
 ### Memory measurements and acceptance
 

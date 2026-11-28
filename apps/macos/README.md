@@ -49,6 +49,13 @@ candidates with at least one accepted trial. Other trials shows candidates with
 trials but no accepted trial. Use **Copy diff** or **Copy commit** to copy saved
 evidence.
 
+Each trial shows before and after instruction counts, allocation requests, and
+requested bytes when available. The Change column shows increases and
+reductions. A zero baseline has no percentage. Missing or invalid measurements
+show **Not measured**. Memory values describe allocation requests, not peak
+memory use. Expand **Checks and tool output** to read saved workload check
+counts and evidence paths.
+
 Use **Previous function** and **Next function** to move through the filtered
 candidate list. **Open in Code** opens the candidate's saved measured source.
 The selected measurement stays available when newer heat data exists. If no
@@ -60,6 +67,12 @@ Each saved trial commit also shows its position in that order. Earlier commits
 can be necessary for later changes. **Copy commit order** copies the hashes.
 Pending commits are not listed. The app does not apply commits.
 
+Search baseline workloads by harness, test name, status, or saved reason. Use
+**Needs review** to show skipped and failed results. A skipped workload can
+have an instruction count. Its result status determines the filter. Each
+skipped result shows guidance. Expand **Saved reason** to read the daemon's
+original explanation.
+
 Build and restart the daemon from this source version to get elapsed time,
 stop state, and saved commit order. Older daemons still permit result review.
 
@@ -69,6 +82,11 @@ a path. A campaign is not necessary. The tree includes tracked files and new
 files that Git does not ignore. Binary files, files larger than 2 MiB, and
 links outside the repository cannot be opened. Use **Refresh files** to read
 external changes.
+
+Use **Find in source** or Command-F to search the displayed source. The native
+Find bar has controls for the next and previous matches. Source stays
+read-only. Use **Retry measured source** or **Retry file** after a source
+request fails.
 
 An orange flame marks files with measured candidates in saved history.
 Directory marks include candidates in their child files. The number beside

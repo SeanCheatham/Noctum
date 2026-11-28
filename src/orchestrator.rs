@@ -241,9 +241,6 @@ where
         dest: &Path,
         repo_config: &RepoConfig,
     ) -> Result<()> {
-        if !opts.measurement_only {
-            self.retry_pending(repo.id, dest, repo_config).await?;
-        }
         if !self.proceed(opts) {
             return self.close(run_id, dest, "ok", None).await;
         }
@@ -499,7 +496,7 @@ where
                         "skipped_nondet",
                         None,
                         None,
-                        Some("two baseline runs disagreed"),
+                        Some("baseline repeats disagreed"),
                         None,
                     )
                     .await?;
@@ -537,12 +534,14 @@ where
                             measurement.memory,
                         )
                         .await?;
-                    if status == "measured" {
-                        eligible += 1;
+                    if status == "measured" || status == "skipped_small" {
+                        if status == "measured" {
+                            eligible += 1;
+                        }
                         scored.push(ScoredTest {
                             identity: test.clone(),
                             baseline: measurement,
-                            eligible: true,
+                            eligible: status == "measured",
                         });
                     }
                 }
@@ -647,7 +646,7 @@ where
                     continue;
                 }
                 let blob = worktree::file_blob(dest, &hot.file).await?;
-                let search_key = self.search_key(dest, repo_config, &hot, test)?;
+                let search_key = self.search_key(dest, repo_config, &hot, test, measured)?;
                 if !retry
                     && self
                         .db
@@ -791,7 +790,7 @@ where
                 })
                 .context("candidate workload is missing")?;
             let hot = refreshed_hot(dest, &pick.hot);
-            let search_key = self.search_key(dest, repo_config, &hot, test)?;
+            let search_key = self.search_key(dest, repo_config, &hot, test, measured)?;
             if !opts.retry
                 && self
                     .db
@@ -1014,8 +1013,153 @@ where
             }
         };
         let pair = self.measure_pair(dest, repo_config, &rebuilt).await?;
-        self.finish_measurement(dest, repo_config, test, pick, &base, &summary, &diff, pair)
-            .await
+        if !self.proceed(opts) {
+            self.reset(dest, &base, repo_config).await?;
+            return Ok(TrialFlow::Stop);
+        }
+        let mut regression = RegressionFlow::Passed(String::new());
+        if let Pair::Match(measurement) = &pair {
+            if matches!(
+                self.trial_decision(test, measurement),
+                GateDecision::Accept { .. }
+            ) {
+                crate::evidence::stage(evidence, "workload regression checks", None)?;
+                regression = self
+                    .guard_workloads(opts, dest, repo_config, measured, pick, evidence)
+                    .await?;
+            }
+        }
+        if !self.proceed(opts) {
+            self.reset(dest, &base, repo_config).await?;
+            return Ok(TrialFlow::Stop);
+        }
+        self.finish_measurement(
+            dest,
+            repo_config,
+            test,
+            pick,
+            &base,
+            &summary,
+            &diff,
+            pair,
+            regression,
+        )
+        .await
+    }
+
+    async fn guard_workloads(
+        &self,
+        opts: &RunOptions,
+        dest: &Path,
+        repo_config: &RepoConfig,
+        measured: &[ScoredTest],
+        pick: &Pick,
+        evidence: &Path,
+    ) -> Result<RegressionFlow> {
+        let others: Vec<_> = measured
+            .iter()
+            .filter(|test| {
+                test.identity.logical != pick.harness || test.identity.score_name != pick.test_name
+            })
+            .collect();
+        let mut report = crate::regression::Report {
+            complete: false,
+            workloads: others
+                .iter()
+                .map(|test| crate::regression::WorkloadCheck {
+                    harness: test.identity.logical.clone(),
+                    test_name: test.identity.score_name.clone(),
+                    before: (&test.baseline).into(),
+                    after: None,
+                    status: "pending".into(),
+                    reason: None,
+                })
+                .collect(),
+        };
+        report.save(evidence)?;
+        if !self.proceed(opts) {
+            return Ok(RegressionFlow::Stop);
+        }
+        for (index, test) in others.iter().enumerate() {
+            if !self.proceed(opts) {
+                return Ok(RegressionFlow::Stop);
+            }
+            let label = format!("{} :: {}", test.identity.logical, test.identity.score_name);
+            self.phase("checking_regressions", &label).await;
+            report.workloads[index].status = "checking".into();
+            report.save(evidence)?;
+            let rebuilt = self.rebuild_one(dest, repo_config, test).await;
+            if !self.proceed(opts) {
+                return Ok(RegressionFlow::Stop);
+            }
+            let reason = match rebuilt {
+                Err(error) => Some(format!("rebuild failed: {error:#}")),
+                Ok(rebuilt) => {
+                    let pair = self.measure_pair(dest, repo_config, &rebuilt).await;
+                    if !self.proceed(opts) {
+                        return Ok(RegressionFlow::Stop);
+                    }
+                    match pair {
+                        Err(error) => {
+                            report.workloads[index].status = "error".into();
+                            report.workloads[index].reason = Some(format!("{error:#}"));
+                            report.save(evidence)?;
+                            return Err(error).with_context(|| {
+                                format!("check {label}; evidence: {}", evidence.display())
+                            });
+                        }
+                        Ok(Pair::Fail(reason)) => Some(reason),
+                        Ok(Pair::Mismatch(measurement)) => {
+                            report.workloads[index].after = Some(measurement.as_ref().into());
+                            Some("counts or outputs did not repeat".into())
+                        }
+                        Ok(Pair::Match(measurement)) => {
+                            report.workloads[index].after = Some((&measurement).into());
+                            crate::regression::check(
+                                &test.baseline,
+                                &measurement,
+                                &self.config.optimization,
+                            )
+                            .map(str::to_string)
+                        }
+                    }
+                }
+            };
+            report.workloads[index].status =
+                if reason.is_some() { "failed" } else { "passed" }.into();
+            report.workloads[index].reason = reason.clone();
+            report.save(evidence)?;
+            if let Some(reason) = reason {
+                return Ok(RegressionFlow::Rejected(format!(
+                    "Workload regression: {label}: {reason}. Evidence: {}",
+                    evidence.join("regressions.json").display()
+                )));
+            }
+        }
+        report.complete = true;
+        report.save(evidence)?;
+        Ok(RegressionFlow::Passed(report.summary(evidence)))
+    }
+
+    fn trial_decision(&self, test: &ScoredTest, measurement: &Measurement) -> GateDecision {
+        gate::decide_resources(
+            &GateInput {
+                baseline: test.baseline.total,
+                candidate: measurement.total,
+                repeats_match: true,
+                guest_ok: measurement.exit_code == 0 && measurement.dump.error.is_none(),
+                host_ok: true,
+                stdout_matches: comparable_stdout(&measurement.stdout)
+                    == comparable_stdout(&test.baseline.stdout),
+                stderr_matches: measurement.stderr == test.baseline.stderr,
+                diff_ok: true,
+                min_improvement_ratio: self.config.gate.min_improvement_ratio,
+                min_insn_delta: self.config.gate.min_insn_delta,
+            },
+            &self.config.optimization,
+            test.baseline.memory,
+            measurement.memory,
+        )
     }
 
     async fn finish_measurement(
@@ -1028,6 +1172,7 @@ where
         summary: &str,
         diff: &str,
         pair: Pair,
+        regression: RegressionFlow,
     ) -> Result<TrialFlow> {
         let completion = Completion {
             summary: summary.to_string(),
@@ -1056,29 +1201,33 @@ where
                 return Ok(TrialFlow::Next);
             }
         };
-        let decision = gate::decide_resources(
-            &GateInput {
-                baseline: test.baseline.total,
-                candidate: measurement.total,
-                repeats_match: true,
-                guest_ok: measurement.exit_code == 0 && measurement.dump.error.is_none(),
-                host_ok: true,
-                stdout_matches: comparable_stdout(&measurement.stdout)
-                    == comparable_stdout(&test.baseline.stdout),
-                stderr_matches: measurement.stderr == test.baseline.stderr,
-                diff_ok: true,
-                min_improvement_ratio: self.config.gate.min_improvement_ratio,
-                min_insn_delta: self.config.gate.min_insn_delta,
-            },
-            &self.config.optimization,
-            test.baseline.memory,
-            measurement.memory,
-        );
+        let decision = self.trial_decision(test, &measurement);
         match decision {
             GateDecision::Accept {
                 improvement,
                 delta: _,
             } => {
+                let output = match regression {
+                    RegressionFlow::Passed(output) => output,
+                    RegressionFlow::Rejected(reason) => {
+                        self.reset(dest, base, repo_config).await?;
+                        self.reject(
+                            pick,
+                            &reason,
+                            Some(&completion),
+                            true,
+                            true,
+                            Some(&measurement),
+                            test,
+                        )
+                        .await?;
+                        return Ok(TrialFlow::Next);
+                    }
+                    RegressionFlow::Stop => {
+                        self.reset(dest, base, repo_config).await?;
+                        return Ok(TrialFlow::Stop);
+                    }
+                };
                 self.accept(
                     dest,
                     repo_config,
@@ -1088,6 +1237,7 @@ where
                     summary,
                     diff,
                     improvement,
+                    Some(&output),
                 )
                 .await?;
                 return Ok(TrialFlow::Accepted);
@@ -1581,6 +1731,7 @@ where
         summary: &str,
         diff: &str,
         improvement: f64,
+        regression_output: Option<&str>,
     ) -> Result<()> {
         let mut message = format!(
             "{summary}\n\nTest: {}\nTarget: {}\nBaseline: {}\nCandidate: {}\nRatio: {improvement:.6}\n",
@@ -1601,33 +1752,11 @@ where
         .await;
         let sha = match sha {
             Ok(sha) => sha,
-            Err(err) => {
-                self.reset(
-                    dest,
-                    &worktree::head_sha(dest).await.unwrap_or_default(),
-                    repo_config,
-                )
-                .await?;
-                let trial = self
-                    .db
-                    .insert_trial(
-                        pick.candidate_id,
-                        "accepted",
-                        None,
-                        Some(summary),
-                        Some(diff),
-                        Some(test.baseline.total as i64),
-                        Some(measurement.total as i64),
-                        Some(improvement),
-                        true,
-                        true,
-                        Some(&err.to_string()),
-                    )
+            Err(error) => {
+                self.reset(dest, &worktree::head_sha(dest).await?, repo_config)
                     .await?;
-                self.db
-                    .set_trial_memory(trial, test.baseline.memory, measurement.memory)
-                    .await?;
-                return Ok(());
+                return Err(error)
+                    .context("cannot commit the checked change; keep the proposal for new checks");
             }
         };
         let trial = self
@@ -1643,7 +1772,7 @@ where
                 Some(improvement),
                 true,
                 true,
-                None,
+                regression_output,
             )
             .await?;
         self.db
@@ -1723,24 +1852,25 @@ where
                 "missing memory measurement; custom allocators are not supported".into(),
             ));
         }
-        let second = self.measure_once(dest, repo_config, test).await?;
-        if !scored_ok(&second) {
-            return Ok(Pair::Fail(fail_reason(&second)));
+        for repeat in 2..=self.config.gate.measure_repeats.max(2) {
+            let second = self.measure_once(dest, repo_config, test).await?;
+            if !scored_ok(&second) {
+                return Ok(Pair::Fail(fail_reason(&second)));
+            }
+            if !first.matches(&second) {
+                let application_count = |m: &Measurement| {
+                    m.dump
+                        .blocks
+                        .iter()
+                        .filter(|(pc, _)| *pc >= m.map_start && *pc < m.map_end)
+                        .map(|(_, count)| count)
+                        .sum::<u64>()
+                };
+                tracing::warn!(test = %test.score_name, repeat, first_count = first.total, second_count = second.total, first_input = %first.serial_log.lines().next().unwrap_or_default(), second_input = %second.serial_log.lines().next().unwrap_or_default(), first_application_count = application_count(&first), second_application_count = application_count(&second), output_matched = comparable_stdout(&first.stdout) == comparable_stdout(&second.stdout), "measurement runs disagreed");
+                return Ok(Pair::Mismatch(Box::new(first)));
+            }
         }
-        if first.matches(&second) {
-            Ok(Pair::Match(first))
-        } else {
-            let application_count = |m: &Measurement| {
-                m.dump
-                    .blocks
-                    .iter()
-                    .filter(|(pc, _)| *pc >= m.map_start && *pc < m.map_end)
-                    .map(|(_, count)| count)
-                    .sum::<u64>()
-            };
-            tracing::warn!(test = %test.score_name, first_count = first.total, second_count = second.total, first_input = %first.serial_log.lines().next().unwrap_or_default(), second_input = %second.serial_log.lines().next().unwrap_or_default(), first_application_count = application_count(&first), second_application_count = application_count(&second), output_matched = comparable_stdout(&first.stdout) == comparable_stdout(&second.stdout), "measurement runs disagreed");
-            Ok(Pair::Mismatch(Box::new(first)))
-        }
+        Ok(Pair::Match(first))
     }
 
     async fn measure_once(
@@ -1786,50 +1916,6 @@ where
             tracing::warn!(test = %test.score_name, output = %hashutil::tail_str(&output, LOG_LIMIT), "guest measurement failed");
         }
         Ok(measurement)
-    }
-
-    async fn retry_pending(
-        &self,
-        repository_id: i64,
-        dest: &Path,
-        repo_config: &RepoConfig,
-    ) -> Result<()> {
-        let pending = self.db.pending_commits(repository_id).await?;
-        for item in pending {
-            if item.target != self.execution.target().triple() {
-                continue;
-            }
-            let base = worktree::head_sha(dest).await?;
-            if worktree::apply(dest, &item.unified_diff, false)
-                .await
-                .is_err()
-            {
-                continue;
-            }
-            let message = format!(
-                "{}\n\nTest: {}\nTarget: {}\nBaseline: {}\nCandidate: {}\nRatio: {:.6}\n",
-                item.model_summary.unwrap_or_default(),
-                item.test_name,
-                item.target,
-                item.baseline_count.unwrap_or(0),
-                item.insn_count.unwrap_or(0),
-                item.improvement_ratio.unwrap_or(0.0)
-            );
-            let paths = worktree::diff_paths(&item.unified_diff);
-            match worktree::commit(
-                dest,
-                &paths,
-                &message,
-                &self.config.general.author_name,
-                &self.config.general.author_email,
-            )
-            .await
-            {
-                Ok(sha) => self.db.insert_commit(item.trial_id, &sha).await?,
-                Err(_) => self.reset(dest, &base, repo_config).await?,
-            }
-        }
-        Ok(())
     }
 
     async fn store_baseline(
@@ -1930,7 +2016,7 @@ where
             &self.config.model,
         ))?;
         Ok(format!(
-            "{runtime};allocator={};search-v1={}",
+            "{runtime};allocator={};search-v2={}",
             if self.config.optimization.measures_memory() {
                 "system-v1"
             } else {
@@ -1946,9 +2032,26 @@ where
         repo: &RepoConfig,
         hot: &HotFunction,
         test: &ScoredTest,
+        measured: &[ScoredTest],
     ) -> Result<String> {
         let source = std::fs::read_to_string(dest.join(&hot.file))?;
+        let mut workloads: Vec<_> = measured
+            .iter()
+            .map(|test| {
+                (
+                    test.identity.logical.clone(),
+                    test.identity.score_name.clone(),
+                    function_source(dest, &test.identity.discovered),
+                    test.baseline.total,
+                    test.baseline.memory,
+                    sha256_bytes(&comparable_stdout(&test.baseline.stdout)),
+                    sha256_bytes(&test.baseline.stderr),
+                )
+            })
+            .collect();
+        workloads.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
         let context = serde_json::to_vec(&(
+            "workload-regressions-v1",
             source,
             &hot.name,
             &test.identity.logical,
@@ -1956,6 +2059,7 @@ where
             function_source(dest, &test.identity.discovered),
             sha256_file(&test.identity.executable).ok(),
             repo,
+            workloads,
             include_str!("../model.lock.toml"),
         ))?;
         Ok(sha256_bytes(&context))
@@ -1985,6 +2089,12 @@ enum TrialFlow {
     Next,
     Stop,
     Accepted,
+}
+
+enum RegressionFlow {
+    Passed(String),
+    Rejected(String),
+    Stop,
 }
 
 enum Proposal {
@@ -2680,3 +2790,6 @@ mod source_path_tests {
 
 #[cfg(test)]
 mod resource_tests;
+
+#[cfg(test)]
+mod repeat_tests;

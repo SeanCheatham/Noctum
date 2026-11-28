@@ -6,6 +6,7 @@ struct CodeWorkspace: View {
     var openReview: () -> Void = {}
     @State private var filter = ""
     @State private var measured = false
+    @State private var findRequest = 0
 
     private var paths: [String] {
         model.files.filter { filter.isEmpty || $0.localizedCaseInsensitiveContains(filter) }
@@ -85,6 +86,9 @@ struct CodeWorkspace: View {
                                 Button("Back to Review", systemImage: "arrow.uturn.backward") { openReview() }
                             }
                             Text("Read-only").font(.caption).foregroundStyle(.secondary)
+                            Button("Find in source", systemImage: "magnifyingglass") { findRequest &+= 1 }
+                                .labelStyle(.iconOnly).keyboardShortcut("f", modifiers: .command)
+                                .help("Find in source (⌘F)").disabled(displayedSource == nil)
                             Button("Copy source", systemImage: "doc.on.doc") {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(displayedSource ?? "", forType: .string)
@@ -122,10 +126,23 @@ struct CodeWorkspace: View {
                                     .lineLimit(1).textSelection(.enabled)
                             }
                         } else if candidate != nil {
-                            Text(snapshot == nil
-                                 ? "No saved measured source for this candidate. The working file is available below."
-                                 : "The working file differs from the measured source. Heat is hidden.")
-                                .font(.caption).foregroundStyle(.secondary)
+                            if model.sourceLoading {
+                                ProgressView("Load measured source").controlSize(.small).font(.caption)
+                            } else if let error = model.sourceError, snapshot == nil {
+                                HStack(alignment: .top) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text("Measured source is unavailable. Working source has no heat.")
+                                        Text(error).foregroundStyle(.secondary).textSelection(.enabled)
+                                    }
+                                    Spacer()
+                                    Button("Retry measured source") { Task { await model.loadSource() } }
+                                }.font(.caption)
+                            } else {
+                                Text(snapshot == nil
+                                     ? "No saved measured source for this candidate. Working source has no heat."
+                                     : "The working file differs from the measured source. Heat is hidden.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         } else {
                             Text("No heat selected for this file.").font(.caption).foregroundStyle(.secondary)
                         }
@@ -135,10 +152,16 @@ struct CodeWorkspace: View {
                         SourceView(source: source,
                                    firstLine: hasHeat ? (candidate?.lineStart ?? 0) : 0,
                                    lastLine: hasHeat ? (candidate?.lineEnd ?? 0) : 0,
-                                   share: hasHeat ? (candidate?.share ?? 0) : 0)
+                                   share: hasHeat ? (candidate?.share ?? 0) : 0,
+                                   findRequest: findRequest)
                     } else if let error = model.fileError {
-                        ContentUnavailableView("Cannot open file", systemImage: "doc.questionmark",
-                                               description: Text(error)).frame(maxWidth: .infinity, maxHeight: .infinity)
+                        ContentUnavailableView {
+                            Label("Cannot open file", systemImage: "doc.questionmark")
+                        } description: {
+                            Text(error)
+                        } actions: {
+                            Button("Retry file") { Task { await model.loadFile() } }
+                        }.frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         ProgressView("Load source").frame(maxWidth: .infinity, maxHeight: .infinity)
                     }

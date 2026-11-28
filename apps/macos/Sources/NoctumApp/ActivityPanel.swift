@@ -47,6 +47,7 @@ enum ProgressDisplay {
         case "measuring": return "Measure workload"
         case "inferring": return "Request a model change"
         case "checking": return "Check tests and output"
+        case "checking_regressions": return "Check other workloads"
         case "idle": return "Start or finish campaign"
         default: return phase.replacingOccurrences(of: "_", with: " ").capitalized
         }

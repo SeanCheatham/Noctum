@@ -74,36 +74,7 @@ struct CampaignView: View {
                         Button("Review candidates", systemImage: "arrow.right") { openReview() }
                             .disabled(report.candidates.isEmpty)
                     }
-                    GroupBox {
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack {
-                                Text("Latest baseline workloads").font(.headline)
-                                Spacer()
-                                Text("\(report.baselines.filter { $0.insnCount != nil }.count) of \(report.baselines.count) with counts")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            if report.baselines.isEmpty {
-                                Text("No baseline results.").foregroundStyle(.secondary).padding(.vertical, 12)
-                            } else {
-                                ForEach(report.baselines) { baseline in
-                                    Divider()
-                                    HStack(alignment: .top, spacing: 16) {
-                                        VStack(alignment: .leading, spacing: 5) {
-                                            Text(baseline.testName).font(.system(.body, design: .monospaced)).textSelection(.enabled)
-                                            Text(baseline.harness).font(.caption).foregroundStyle(.secondary)
-                                            if let reason = baseline.reason { Text(reason).font(.caption).textSelection(.enabled) }
-                                        }
-                                        Spacer()
-                                        VStack(alignment: .trailing, spacing: 6) {
-                                            StatusBadge(status: baseline.status)
-                                            Text(baseline.insnCount.map { "\($0.formatted()) instructions" } ?? "Not measured")
-                                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                            }
-                        }.padding(12)
-                    }
+                    BaselinePanel(baselines: report.baselines).id(model.repositoryID)
                 } else if model.report == nil && model.reportError == nil {
                     ProgressView("Load results").frame(maxWidth: .infinity).padding(40)
                 } else {

@@ -6,6 +6,7 @@ struct SourceView: NSViewRepresentable {
     let firstLine: Int
     let lastLine: Int
     let share: Double
+    var findRequest = 0
     @Environment(\.colorScheme) private var colorScheme
 
     func makeNSView(context: Context) -> NSScrollView {
@@ -22,6 +23,9 @@ struct SourceView: NSViewRepresentable {
         text.isEditable = false
         text.isSelectable = true
         text.isRichText = false
+        text.usesFindBar = true
+        text.isIncrementalSearchingEnabled = true
+        scroll.findBarPosition = .aboveContent
         text.isAutomaticQuoteSubstitutionEnabled = false
         text.isAutomaticDashSubstitutionEnabled = false
         text.isHorizontallyResizable = true
@@ -42,6 +46,12 @@ struct SourceView: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let text = scroll.documentView as? NSTextView else { return }
+        defer {
+            if context.coordinator.findRequest != findRequest {
+                context.coordinator.findRequest = findRequest
+                Self.showFindBar(in: text)
+            }
+        }
         let identity = "\(firstLine):\(lastLine):\(share):\(colorScheme)"
         guard !text.string.utf8.elementsEqual(source.utf8) || context.coordinator.identity != identity else { return }
         context.coordinator.identity = identity
@@ -76,7 +86,17 @@ struct SourceView: NSViewRepresentable {
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
-    final class Coordinator { var identity = "" }
+    final class Coordinator {
+        var identity = ""
+        var findRequest = 0
+    }
+
+    static func showFindBar(in text: NSTextView) {
+        text.window?.makeFirstResponder(text)
+        let action = NSMenuItem()
+        action.tag = NSTextFinder.Action.showFindInterface.rawValue
+        text.performFindPanelAction(action)
+    }
 
     static func functionRange(source: String, firstLine: Int, lastLine: Int) -> NSRange {
         let text = source as NSString

@@ -143,28 +143,10 @@ struct TrialPanel: View {
                         }
                         if let reason = trial.reason { Text(reason).textSelection(.enabled) }
                         if let summary = trial.modelSummary { Text(summary).textSelection(.enabled) }
-                        Grid(alignment: .leading, horizontalSpacing: 30, verticalSpacing: 10) {
-                            GridRow { Text("Guest instructions"); Text("Before"); Text("After") }
-                                .font(.caption).foregroundStyle(.secondary)
-                            GridRow {
-                                Text("Measured workload")
-                                Text(trial.baselineCount.map { $0.formatted() } ?? "Not measured")
-                                Text(trial.insnCount.map { $0.formatted() } ?? "Not measured")
-                            }.monospacedDigit()
-                            if let ratio = trial.improvementRatio {
-                                GridRow {
-                                    Text("Reduction")
-                                    Text(ratio, format: .percent.precision(.fractionLength(2)))
-                                }
-                            }
-                        }
-                        if trial.memoryBeforeJson != nil || trial.memoryAfterJson != nil {
-                            LabeledContent("Memory before", value: memory(trial.memoryBeforeJson))
-                            LabeledContent("Memory after", value: memory(trial.memoryAfterJson))
-                        }
-                        Label(trial.hostCheckPassed ? "Package test check passed" : "Package test check not passed",
+                        TrialMetricsView(trial: trial)
+                        Label(trial.hostCheckPassed ? "Package test check passed" : "Package test check not confirmed",
                               systemImage: trial.hostCheckPassed ? "checkmark.circle" : "minus.circle")
-                        Label(trial.stdoutMatched ? "Output check passed" : "Output check not passed",
+                        Label(trial.stdoutMatched ? "Standard output check passed" : "Standard output check not confirmed",
                               systemImage: trial.stdoutMatched ? "checkmark.circle" : "minus.circle")
                         if let sha = model.report?.commits[String(trial.id)] {
                             if let order = model.report?.commitOrder, let index = order.firstIndex(of: sha) {
@@ -189,7 +171,7 @@ struct TrialPanel: View {
                             DiffView(diff: diff)
                         } else { Text("No saved diff.").foregroundStyle(.secondary) }
                         if let output = trial.toolOutput, !output.isEmpty {
-                            DisclosureGroup("Tool output") {
+                            DisclosureGroup("Checks and tool output") {
                                 Text(output).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -215,13 +197,7 @@ struct TrialPanel: View {
         }.help(title)
     }
 
-    private func memory(_ json: String?) -> String {
-        guard let data = json?.data(using: .utf8),
-              let values = try? JSONDecoder().decode([String: UInt64].self, from: data),
-              let allocations = values["allocations"], let bytes = values["allocated_bytes"]
-        else { return "Not measured" }
-        return "\(allocations.formatted()) requests · \(bytes.formatted()) requested bytes"
-    }
+
 }
 
 struct CommitOrderPanel: View {

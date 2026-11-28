@@ -6,6 +6,43 @@ import Testing
 
 @MainActor
 struct SourceTests {
+    @Test func sourceFindBarKeepsTextReadOnlyAndPreservesHeat() async throws {
+        let source = "// 🦀\nfn café() {\n    work();\n}\n"
+        let view = SourceView(source: source, firstLine: 2, lastLine: 4, share: 0.5)
+        let host = NSHostingView(rootView: view)
+        host.frame = NSRect(x: 0, y: 0, width: 700, height: 400)
+        let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        host.rootView = SourceView(source: source, firstLine: 2, lastLine: 4, share: 0.5, findRequest: 1)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+        func findText(_ view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView, text.string == source { return text }
+            return view.subviews.lazy.compactMap(findText).first
+        }
+        let text = try #require(findText(host))
+        let scroll = try #require(text.enclosingScrollView)
+        #expect(text.usesFindBar)
+        #expect(scroll.isFindBarVisible)
+        #expect(!text.isEditable)
+        #expect(text.string == source)
+        let range = SourceView.functionRange(source: source, firstLine: 2, lastLine: 4)
+        #expect(text.textStorage?.attribute(.backgroundColor, at: range.location, effectiveRange: nil) != nil)
+        if let directory = ProcessInfo.processInfo.environment["NOCTUM_GUI_RENDER_DIR"] {
+            window.orderFrontRegardless()
+            try await Task.sleep(for: .milliseconds(150))
+            let capture = Process()
+            capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            capture.arguments = ["-x", "-l", String(window.windowNumber),
+                                 URL(fileURLWithPath: directory).appendingPathComponent("source-find.png").path]
+            try capture.run()
+            capture.waitUntilExit()
+            #expect(capture.terminationStatus == 0)
+            window.orderOut(nil)
+        }
+    }
+
     @Test func sourceViewKeepsTextInsideTheVisibleArea() throws {
         let source = "pub fn example() {\n    let value = 42;\n    assert_eq!(value, 42);\n}\n"
         let host = NSHostingView(rootView: VStack(spacing: 0) {

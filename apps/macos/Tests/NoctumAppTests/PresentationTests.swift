@@ -6,6 +6,13 @@ import Testing
 
 @MainActor
 struct PresentationTests {
+    private var baselines: [Baseline] {
+        [Baseline(id: 1, harness: "parser", testName: "large_input", status: "measured", insnCount: 1000, reason: nil),
+         Baseline(id: 2, harness: "memory", testName: "small_input", status: "skipped_small", insnCount: 120, reason: "The workload is below the instruction floor."),
+         Baseline(id: 3, harness: "parser", testName: "parallel_input", status: "skipped_nondet", insnCount: nil, reason: "Counts differed. Check thread scheduling."),
+         Baseline(id: 4, harness: "network", testName: "remote_input", status: "skipped_env", insnCount: nil, reason: "denylist: TcpStream")]
+    }
+
     private var candidates: [Candidate] {
         [
             Candidate(id: 1, symbol: "parse", file: "src/parser.rs", lineStart: 10, lineEnd: 24, exclusiveCount: 700, share: 0.7, harness: "parser", testName: "large_input"),
@@ -18,8 +25,9 @@ struct PresentationTests {
         Trial(id: id, candidateId: candidate, status: status, reason: nil,
               modelSummary: "Remove a repeated allocation.", unifiedDiff: "@@ -1 +1 @@\n-    input.to_vec()\n+    input\n",
               baselineCount: 1000, insnCount: 800, improvementRatio: 0.2,
-              hostCheckPassed: true, stdoutMatched: true, toolOutput: nil,
-              memoryBeforeJson: nil, memoryAfterJson: nil, analysisJson: nil)
+              hostCheckPassed: true, stdoutMatched: true, toolOutput: "Other stable workloads checked: 2 of 2.",
+              memoryBeforeJson: #"{"allocations":10,"allocated_bytes":1000}"#,
+              memoryAfterJson: #"{"allocations":5,"allocated_bytes":500}"#, analysisJson: nil)
     }
 
     private var trials: [Trial] {
@@ -54,6 +62,59 @@ struct PresentationTests {
         #expect(DisplayDate.date("2026-11-28T16:00:00.123+00:00") != nil)
         #expect(DisplayDate.date("2026-11-28 16:00:00") == DisplayDate.date("2026-11-28T16:00:00Z"))
         #expect(DisplayDate.text("unknown") == "unknown")
+    }
+
+    @Test func baselineFiltersUseResultsRatherThanThePresenceOfCounts() {
+        #expect(BaselineQuery(result: .measured).apply(to: baselines).map(\.id) == [1])
+        #expect(BaselineQuery(result: .attention).apply(to: baselines).map(\.id) == [2, 3, 4])
+        #expect(BaselineQuery(search: "PARSER thread", result: .attention).apply(to: baselines).map(\.id) == [3])
+        #expect(BaselineQuery(search: "missing").apply(to: baselines).isEmpty)
+        #expect(BaselineQuery(search: " \n ").apply(to: baselines).map(\.id) == [1, 2, 3, 4])
+    }
+
+    @Test func baselineGuidanceKeepsUnknownResultsAvailableForReview() {
+        #expect(BaselineGuidance(baselines[0]) == nil)
+        #expect(BaselineGuidance(baselines[1])?.title == "Below the instruction floor")
+        #expect(BaselineGuidance(baselines[2])?.title == "Counts are not repeatable")
+        let unknown = Baseline(id: 5, harness: "h", testName: "t", status: "new_status", insnCount: nil, reason: nil)
+        #expect(BaselineQuery(result: .attention).apply(to: [unknown]).count == 1)
+        #expect(BaselineGuidance(unknown)?.title == "Result needs review")
+    }
+
+    @Test func failedSourceRequestsClearTheirLoadingState() async {
+        let model = AppModel()
+        model.address = "invalid"
+        model.candidateID = 1
+        await model.loadSource()
+        #expect(!model.sourceLoading)
+        #expect(model.sourceError != nil)
+        model.candidateID = nil
+        await model.loadSource()
+        #expect(!model.sourceLoading)
+        #expect(model.sourceError == nil)
+    }
+
+    @Test func resourceChangesKeepIncreasesAndZeroBaselinesExplicit() {
+        #expect(ResourceComparison(name: "x", before: 1000, after: 800).direction == -1)
+        #expect(ResourceComparison(name: "x", before: 1000, after: 1100).direction == 1)
+        #expect(ResourceComparison(name: "x", before: 0, after: 1).change == "1 more · zero baseline")
+        #expect(ResourceComparison(name: "x", before: 0, after: 0).change == "No change")
+        #expect(ResourceComparison(name: "x", before: nil, after: 0).change == "Not measured")
+        #expect(ResourceComparison(name: "x", before: UInt64.max, after: 0).direction == -1)
+    }
+
+    @Test func invalidMemoryRecordsDoNotBecomeZeroMeasurements() {
+        let invalid = Trial(id: 20, candidateId: 1, status: "rejected", reason: nil,
+                            modelSummary: nil, unifiedDiff: nil, baselineCount: -1, insnCount: 0,
+                            improvementRatio: nil, hostCheckPassed: false, stdoutMatched: false,
+                            toolOutput: nil, memoryBeforeJson: "{}",
+                            memoryAfterJson: #"{"allocations":0,"allocated_bytes":0}"#, analysisJson: nil)
+        let rows = ResourceComparison.rows(for: invalid)
+        #expect(rows.count == 3)
+        #expect(rows[0].before == nil)
+        #expect(rows[1].before == nil)
+        #expect(rows[1].after == 0)
+        #expect(rows[1].change == "Not measured")
     }
 
     @Test func progressDecodesNewAndOldStatusData() throws {
@@ -111,8 +172,7 @@ struct PresentationTests {
                           startedAt: "2026-11-28T16:00:00Z", finishedAt: "2026-11-28T16:30:00Z", status: "ok", error: nil),
             campaign: CampaignOverview(status: "time_limit", startedAt: "2026-11-28T16:00:00Z", baseCommit: "a1b2c3d4",
                                        summary: CampaignSummary(acceptedChanges: 1, acceptedWorkloads: 1, modelTrials: 3, workloadAttempts: 2)),
-            baselines: [Baseline(id: 1, harness: "parser", testName: "large_input", status: "measured", insnCount: 1000, reason: nil),
-                        Baseline(id: 2, harness: "memory", testName: "small_input", status: "skipped_small", insnCount: 120, reason: "The workload is below the instruction limit.")],
+            baselines: baselines,
             candidates: candidates, trials: trials, commits: ["10": "f1e2d3c4b5a6"],
             commitOrder: ["aabbccddeeff", "f1e2d3c4b5a6"])
         model.candidateID = 1
@@ -127,6 +187,7 @@ struct PresentationTests {
         for (name, view) in [("campaign", AnyView(CampaignView(model: model))),
                              ("review", AnyView(CandidateWorkspace(model: model))),
                              ("order", AnyView(CommitOrderPanel(report: model.report!, expanded: true).padding(24))),
+                             ("baselines", AnyView(BaselinePanel(baselines: baselines).padding(24))),
                              ("code", AnyView(CodeWorkspace(model: model))),
                              ("stopping", AnyView(ActivityPanel(model: model).padding(24)))] {
             if name == "stopping" {

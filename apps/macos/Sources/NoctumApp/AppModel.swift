@@ -12,6 +12,7 @@ final class AppModel {
     var source: SourceSnapshot?
     var sourceCandidateID: Int64?
     var sourceError: String?
+    var sourceLoading = false
     var connectionError: String?
     var actionError: String?
     var reportError: String?
@@ -105,8 +106,13 @@ final class AppModel {
         source = nil
         sourceCandidateID = nil
         sourceError = nil
+        sourceLoading = false
         guard let id = candidateID else { return }
         let address = address
+        sourceLoading = true
+        defer {
+            if candidateID == id, self.address == address { sourceLoading = false }
+        }
         do {
             let api = try NoctumAPI(address: address)
             let snapshot: SourceSnapshot = try await api.get("api/candidates/\(id)/source")
