@@ -15,6 +15,7 @@ pub struct ContainerSession(Arc<Session>);
 
 #[derive(Debug)]
 struct Session {
+    data: PathBuf,
     host: Host,
     _lease: std::fs::File,
     assets: Assets,
@@ -72,6 +73,7 @@ impl ContainerSession {
         }
         let host = Host::start(Some(&data.join("runtime/helper.log"))).await?;
         let session = Self(Arc::new(Session {
+            data: data.to_path_buf(),
             host,
             _lease: lease,
             assets,
@@ -85,6 +87,10 @@ impl ContainerSession {
         }));
         session.resume().await?;
         Ok(session)
+    }
+
+    pub fn data_dir(&self) -> &Path {
+        &self.0.data
     }
 
     async fn resume(&self) -> Result<()> {
@@ -124,7 +130,7 @@ impl ContainerSession {
         if self.0.stopped.load(Ordering::SeqCst) {
             bail!("worker is stopped");
         }
-        if matches!(operation, "exec" | "measure") {
+        if matches!(operation, "exec" | "measure" | "semantic") {
             self.suspend_inner().await?;
         }
         if !self.0.running.load(Ordering::SeqCst) {

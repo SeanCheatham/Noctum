@@ -1,0 +1,4 @@
+   Compiling workload-pairs v0.1.0 (/private/tmp/noctum-workload-code-20261126/pairs/repo)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s
+     Running unittests src/lib.rs (target/debug/build/workload-pairs/e5f6e9b63b5fd3be/out/workload_pairs-e5f6e9b63b5fd3be)
+   Doc-tests workload_pairs

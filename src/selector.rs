@@ -59,6 +59,7 @@ pub struct FnSpan {
     pub line_start: usize,
     pub line_end: usize,
     pub source: String,
+    pub is_test: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -98,8 +99,21 @@ pub fn logical_harness(package_root: &Path, src_path: &Path, kind: &str) -> Stri
 pub fn discover_harness(root: &Path) -> Vec<DiscoveredTest> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
-    walk_file(root, "", true, &mut out, &mut seen);
+    walk_file(root, "", true, &mut out, &mut seen, &mut HashSet::new());
     out
+}
+
+pub fn harness_source_files(root: &Path) -> HashSet<PathBuf> {
+    let mut files = HashSet::new();
+    walk_file(
+        root,
+        "",
+        true,
+        &mut Vec::new(),
+        &mut HashSet::new(),
+        &mut files,
+    );
+    files
 }
 
 pub fn classify_source(src: &str) -> Vec<DiscoveredTest> {
@@ -116,7 +130,84 @@ pub fn function_spans(src: &str) -> Vec<FnSpan> {
         return Vec::new();
     };
     let mut out = Vec::new();
-    span_items(&file.items, "", src, &mut out);
+    span_items(&file.items, "", src, false, &mut out);
+    out
+}
+
+pub fn test_only_source_files(root: &Path, path: &Path) -> HashSet<PathBuf> {
+    fn walk(
+        root: &Path,
+        path: &Path,
+        test_only: bool,
+        seen: &mut HashSet<PathBuf>,
+        out: &mut HashSet<PathBuf>,
+    ) {
+        let Ok(path) = path.canonicalize() else {
+            return;
+        };
+        if !path.starts_with(root) || !seen.insert(path.clone()) {
+            return;
+        }
+        if test_only {
+            out.insert(path.clone());
+        }
+        let Ok(source) = fs::read_to_string(&path) else {
+            return;
+        };
+        let Ok(file) = syn::parse_file(&source) else {
+            return;
+        };
+        let directory = module_dir(
+            &path,
+            matches!(
+                path.file_stem().and_then(|s| s.to_str()),
+                Some("lib" | "main")
+            ),
+        );
+        modules(
+            root,
+            &file.items,
+            &directory,
+            path.parent().unwrap(),
+            test_only,
+            seen,
+            out,
+        );
+    }
+    fn modules(
+        root: &Path,
+        items: &[Item],
+        directory: &Path,
+        path_base: &Path,
+        test_only: bool,
+        seen: &mut HashSet<PathBuf>,
+        out: &mut HashSet<PathBuf>,
+    ) {
+        for item in items {
+            let Item::Mod(module) = item else {
+                continue;
+            };
+            let test_only = test_only || test_attributes(&module.attrs);
+            if let Some((_, nested)) = &module.content {
+                modules(
+                    root,
+                    nested,
+                    &directory.join(module.ident.to_string()),
+                    &directory.join(module.ident.to_string()),
+                    test_only,
+                    seen,
+                    out,
+                );
+            } else if let Some(child) = path_attribute(&module.attrs)
+                .map(|p| path_base.join(p))
+                .or_else(|| resolve_mod(directory, &module.ident.to_string()))
+            {
+                walk(root, &child, test_only, seen, out);
+            }
+        }
+    }
+    let mut out = HashSet::new();
+    walk(root, path, false, &mut HashSet::new(), &mut out);
     out
 }
 
@@ -159,6 +250,7 @@ fn walk_file(
     root: bool,
     out: &mut Vec<DiscoveredTest>,
     seen: &mut HashSet<PathBuf>,
+    files: &mut HashSet<PathBuf>,
 ) {
     let Ok(canon) = path.canonicalize() else {
         return;
@@ -166,6 +258,7 @@ fn walk_file(
     if !seen.insert(canon.clone()) {
         return;
     }
+    files.insert(canon.clone());
     let Ok(src) = fs::read_to_string(path) else {
         return;
     };
@@ -177,7 +270,7 @@ fn walk_file(
         directory: module_dir(path, root),
         source: &src,
     };
-    walk_items_follow(&file.items, prefix, "", &context, out, seen);
+    walk_items_follow(&file.items, prefix, "", &context, out, seen, files);
     seen.remove(&canon);
 }
 
@@ -194,6 +287,7 @@ fn walk_items_follow(
     file: &SourceFile<'_>,
     out: &mut Vec<DiscoveredTest>,
     seen: &mut HashSet<PathBuf>,
+    files: &mut HashSet<PathBuf>,
 ) {
     for item in items {
         match item {
@@ -220,13 +314,14 @@ fn walk_items_follow(
                         &context,
                         out,
                         seen,
+                        files,
                     );
                 } else {
                     let child = path_attribute(&module.attrs)
                         .map(|p| path_base.join(p))
                         .or_else(|| resolve_mod(&file.directory, &module.ident.to_string()));
                     if let Some(child) = child {
-                        walk_file(&child, &next, false, out, seen);
+                        walk_file(&child, &next, false, out, seen, files);
                     }
                 }
             }
@@ -316,7 +411,49 @@ fn attr_path(attr: &Attribute) -> String {
         .join("::")
 }
 
-fn span_items(items: &[Item], prefix: &str, src: &str, out: &mut Vec<FnSpan>) {
+fn test_attributes(attrs: &[Attribute]) -> bool {
+    attrs.iter().any(|attr| {
+        attr.path().is_ident("test")
+            || (attr.path().is_ident("cfg")
+                && attr.meta.require_list().is_ok_and(|list| {
+                    syn::parse2::<Meta>(list.tokens.clone()).is_ok_and(|meta| requires_test(&meta))
+                }))
+    })
+}
+
+fn requires_test(meta: &Meta) -> bool {
+    match meta {
+        Meta::Path(path) => path.is_ident("test"),
+        Meta::List(list) => {
+            use syn::parse::Parser;
+            let Ok(items) = syn::punctuated::Punctuated::<Meta, syn::Token![,]>::parse_terminated
+                .parse2(list.tokens.clone())
+            else {
+                return false;
+            };
+            if list.path.is_ident("all") {
+                items.iter().any(requires_test)
+            } else {
+                list.path.is_ident("any") && !items.is_empty() && items.iter().all(requires_test)
+            }
+        }
+        _ => false,
+    }
+}
+
+fn function_source(src: &str, span: proc_macro2::Span) -> String {
+    let mut range = span.byte_range();
+    let line_start = src[..range.start].rfind('\n').map_or(0, |n| n + 1);
+    if src[line_start..range.start]
+        .chars()
+        .all(|c| c == ' ' || c == '\t')
+    {
+        range.start = line_start;
+    }
+    slice_span(src, range)
+}
+
+fn span_items(items: &[Item], prefix: &str, src: &str, test_only: bool, out: &mut Vec<FnSpan>) {
     for item in items {
         match item {
             Item::Fn(func) => {
@@ -327,13 +464,20 @@ fn span_items(items: &[Item], prefix: &str, src: &str, out: &mut Vec<FnSpan>) {
                     path,
                     line_start: start,
                     line_end: end,
-                    source: slice_span(src, func.span().byte_range()),
+                    source: function_source(src, func.span()),
+                    is_test: test_only || test_attributes(&func.attrs),
                 });
             }
             Item::Mod(module) => {
                 let next = join(prefix, &module.ident.to_string());
                 if let Some((_, nested)) = &module.content {
-                    span_items(nested, &next, src, out);
+                    span_items(
+                        nested,
+                        &next,
+                        src,
+                        test_only || test_attributes(&module.attrs),
+                        out,
+                    );
                 }
             }
             Item::Impl(item) => {
@@ -351,7 +495,10 @@ fn span_items(items: &[Item], prefix: &str, src: &str, out: &mut Vec<FnSpan>) {
                             path,
                             line_start: func.span().start().line,
                             line_end: func.span().end().line,
-                            source: slice_span(src, func.span().byte_range()),
+                            source: function_source(src, func.span()),
+                            is_test: test_only
+                                || test_attributes(&item.attrs)
+                                || test_attributes(&func.attrs),
                         });
                     }
                 }
@@ -468,6 +615,55 @@ pub fn glob_skipped(name: &str, patterns: &[String]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn function_context_keeps_indentation_and_test_module_scope() {
+        let source = "struct Work;\nimpl Work {\n    /// Create a value.\n    fn new() -> Self { Work }\n}\n#[cfg(all(test, feature = \"small\"))]\nmod checks {\n fn fixture() {}\n mod nested { fn helper() {} }\n impl super::Work { fn test_method() {} }\n}\n#[cfg(any(test, feature = \"public\"))] mod production { fn available() {} }\n";
+        let spans = function_spans(source);
+        let constructor = spans.iter().find(|span| span.path == "Work::new").unwrap();
+        assert!(constructor.source.starts_with("    /// Create a value."));
+        assert!(!constructor.is_test);
+        for name in [
+            "checks::fixture",
+            "checks::nested::helper",
+            "checks::super::Work::test_method",
+        ] {
+            assert!(
+                spans.iter().find(|span| span.path == name).unwrap().is_test,
+                "{name}"
+            );
+        }
+        assert!(
+            !spans
+                .iter()
+                .find(|span| span.path == "production::available")
+                .unwrap()
+                .is_test
+        );
+        assert_eq!(
+            function_spans("mod nested { fn work() {} }")[0].source,
+            "fn work() {}"
+        );
+    }
+
+    #[test]
+    fn external_test_modules_include_their_helpers() {
+        let root = tempfile::tempdir().unwrap();
+        let root = root.path().canonicalize().unwrap();
+        fs::write(
+            root.join("lib.rs"),
+            "#[cfg(test)] #[path=\"checks.rs\"] mod checks; mod production;",
+        )
+        .unwrap();
+        fs::write(root.join("checks.rs"), "fn fixture() {} mod child;").unwrap();
+        fs::create_dir(root.join("checks")).unwrap();
+        fs::write(root.join("checks/child.rs"), "fn helper() {}").unwrap();
+        fs::write(root.join("production.rs"), "fn work() {}").unwrap();
+        let files = test_only_source_files(&root, &root.join("lib.rs"));
+        assert!(files.contains(&root.join("checks.rs")));
+        assert!(files.contains(&root.join("checks/child.rs")));
+        assert!(!files.contains(&root.join("production.rs")));
+    }
 
     const SNIPPET: &str = r#"
 #[test]

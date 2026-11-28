@@ -1,0 +1,22 @@
+Workload draft
+
+File: src/lib.rs
+Function: parse_dump
+Source hash: abe1ba2d3749c12197b49fc42e5ade75b40093059e4954051dee8679d584df23
+Tests: empty_input_defaults_total_and_keeps_empty_blocks, blank_lines_and_comments_are_skipped, zero_total_alone_keeps_empty_blocks, complete_valid_zero_valued_record_is_preserved, ordinary_records_preserve_order_and_fields, error_record_joins_multiple_words, total_max_value_is_accepted, total_overflow_is_rejected, block_count_max_value_is_accepted, block_count_overflow_is_rejected, pc_max_value_is_accepted, pc_overflow_is_rejected, pc_without_prefix_is_accepted, missing_total_count_is_rejected, malformed_total_is_rejected, missing_block_pc_is_rejected, missing_block_count_is_rejected, malformed_block_count_is_rejected, malformed_pc_is_rejected, unknown_record_is_rejected, fixed_performance_workload_parses_repeated_records
+
+Case checklist. These hints use syntax. Types and call targets are not resolved.
+- Check empty, zero, ordinary, boundary, and invalid inputs where the function permits them. Zero-valued data and empty input are different cases.
+- Give each applicable case a test and an expected result. List the source for that result. Explain any case that cannot be tested.
+- Numeric records: include valid zero values, ordinary values, maximum values, overflow, missing fields, and malformed fields. Exercise zero in each numeric field as the grammar permits. Include a complete valid zero-valued record. Assert all returned record fields and their order, including zero-valued records when the source keeps them. Empty input, missing fields, and a zero total alone do not test preservation of a zero-valued record.
+
+Model notes:
+Added deterministic tests for parse_dump. Results are derived from the visible source behavior and nearby tests, not an external contract: empty input defaults total to 0 with empty blocks and no error; blank lines and # comments are skipped; zero total alone is distinct from a complete zero-valued record; ordinary records preserve total, block order, and error; error records join multiple words; u64::MAX total and u64::MAX block count are accepted; total and block-count overflow are rejected with source-derived messages; pc max 0xFFFFFFFFFFFFFFFF is accepted; pc overflow is rejected; pc without 0x prefix is accepted; missing total count, malformed total, missing block pc, missing block count, malformed block count, malformed pc, and unknown records are rejected with source-derived messages. Fixed performance workload uses 1000 iterations and black_box; it is not a timing assertion. Case checklist mapping: empty/zero/ordinary/boundary/invalid -> empty_input_defaults_total_and_keeps_empty_blocks, blank_lines_and_comments_are_skipped, zero_total_alone_keeps_empty_blocks, complete_valid_zero_valued_record_is_preserved, ordinary_records_preserve_order_and_fields, total_max_value_is_accepted, total_overflow_is_rejected, block_count_max_value_is_accepted, block_count_overflow_is_rejected, pc_max_value_is_accepted, pc_overflow_is_rejected, pc_without_prefix_is_accepted, missing_total_count_is_rejected, malformed_total_is_rejected, missing_block_pc_is_rejected, missing_block_count_is_rejected, malformed_block_count_is_rejected, malformed_pc_is_rejected, unknown_record_is_rejected, fixed_performance_workload_parses_repeated_records. Numeric records: zero total, zero pc, zero count, ordinary values, max values, overflow, missing fields, malformed fields, and complete valid zero-valued record are covered. Limits/review facts: no external spec was provided, so exact error strings rely on anyhow Display behavior and the visible source; no clocks, network, random input, unsafe code, ignored tests, or should_panic are used; performance test only checks fixed-workload correctness, not speed.
+
+Review the inputs, expected results, loop counts, and function calls.
+The checklist is guidance. Syntax checks do not establish that every case is covered.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

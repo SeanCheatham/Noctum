@@ -1,0 +1,16 @@
+Workload draft
+
+File: src/lib.rs
+Function: parse_dump
+Source hash: abe1ba2d3749c12197b49fc42e5ade75b40093059e4954051dee8679d584df23
+Tests: parses_small_records_with_black_box, parses_empty_input, parses_large_values, parses_error_record_with_black_box, rejects_unknown_record, rejects_total_without_count, rejects_bb_without_count, rejects_bad_pc, rejects_bad_total, fixed_workload_parses_records_repeatedly
+
+Model notes:
+Added deterministic parse_dump tests. Input cases: small records, empty input, large u64 values, error record, unknown record, total without count, bb without count, bad pc, bad total, and a fixed 100-iteration workload. Expected results come from the existing nearby tests and the visible parse_dump behavior. Limits: exact error text is not asserted because no requirement defines it. Duplicate total or error records are not specified. pc format is limited to the existing hex-style examples. Performance has no target, so the workload only checks fixed-count execution and deterministic accumulation. Review facts: confirm whether duplicate total/error records should be rejected or last-wins, and confirm whether large values are valid inputs.
+
+Review the inputs, expected results, loop counts, and function calls.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

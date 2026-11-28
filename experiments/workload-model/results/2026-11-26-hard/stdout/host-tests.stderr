@@ -1,0 +1,4 @@
+   Compiling workload-stdout v0.1.0 (/private/tmp/noctum-workload-hard-20261126/stdout/repo)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s
+     Running unittests src/lib.rs (target/debug/build/workload-stdout/a058c46c9e4d3bae/out/workload_stdout-a058c46c9e4d3bae)
+   Doc-tests workload_stdout

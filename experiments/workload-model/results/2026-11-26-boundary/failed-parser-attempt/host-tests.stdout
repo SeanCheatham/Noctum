@@ -1,0 +1,45 @@
+
+running 23 tests
+test parse_dump_tests::blank_lines_and_comments_are_skipped ... ok
+test parse_dump_tests::block_count_max_value_is_accepted ... ok
+test parse_dump_tests::empty_input_defaults_total_and_keeps_empty_blocks ... ok
+test parse_dump_tests::complete_valid_zero_valued_record_is_preserved ... ok
+test parse_dump_tests::error_record_joins_multiple_words ... ok
+test parse_dump_tests::malformed_total_is_rejected ... ok
+test parse_dump_tests::malformed_pc_is_rejected ... ok
+test parse_dump_tests::malformed_block_count_is_rejected ... ok
+test parse_dump_tests::missing_block_count_is_rejected ... ok
+test parse_dump_tests::block_count_overflow_is_rejected ... FAILED
+test parse_dump_tests::missing_block_pc_is_rejected ... ok
+test parse_dump_tests::missing_total_count_is_rejected ... ok
+test parse_dump_tests::ordinary_records_preserve_order_and_fields ... ok
+test parse_dump_tests::pc_max_value_is_accepted ... ok
+test parse_dump_tests::pc_overflow_is_rejected ... ok
+test parse_dump_tests::pc_without_prefix_is_accepted ... ok
+test parse_dump_tests::total_max_value_is_accepted ... ok
+test parse_dump_tests::unknown_record_is_rejected ... ok
+test parse_dump_tests::zero_total_alone_keeps_empty_blocks ... ok
+test parse_dump_tests::total_overflow_is_rejected ... FAILED
+test reads_error_record ... ok
+test reads_profile_records ... ok
+test parse_dump_tests::fixed_performance_workload_parses_repeated_records ... ok
+
+failures:
+
+---- parse_dump_tests::block_count_overflow_is_rejected stdout ----
+
+thread 'parse_dump_tests::block_count_overflow_is_rejected' (1332226) panicked at src/lib.rs:162:79:
+called `Option::unwrap()` on a `None` value
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- parse_dump_tests::total_overflow_is_rejected stdout ----
+
+thread 'parse_dump_tests::total_overflow_is_rejected' (1332242) panicked at src/lib.rs:146:77:
+called `Option::unwrap()` on a `None` value
+
+
+failures:
+    parse_dump_tests::block_count_overflow_is_rejected
+    parse_dump_tests::total_overflow_is_rejected
+
+test result: FAILED. 21 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

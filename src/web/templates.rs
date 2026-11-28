@@ -24,7 +24,10 @@ pub struct RepositoryTemplate {
     pub perf_sha: String,
     pub run_status: String,
     pub run_error: String,
-    pub delta: String,
+    pub scope: String,
+    pub campaign_status: String,
+    pub accepted_changes: usize,
+    pub accepted_workloads: usize,
     pub baselines: Vec<BaselineRow>,
     pub trials: Vec<TrialRow>,
 }

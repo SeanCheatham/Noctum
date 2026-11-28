@@ -1,0 +1,14 @@
+Repository: /private/tmp/noctum-workload-hard-20261126/utf8/repo
+Run: 1 (ok)
+Target: aarch64-unknown-linux-musl
+Source: working files, including non-ignored new files
+Source commit: a1af0272a9acf877149bc0e48b21f6881c350b53
+unittests src/lib.rs :: tail_str_tests::tail_str_fixed_workload: measured, 42487 instructions
+unittests src/lib.rs :: tail_str_tests::tail_str_empty_input_and_zero_max: skipped_small, 89 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix: skipped_small, 420 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_str_tests::tail_str_large_input_suffix_limit: measured, 23472 instructions
+unittests src/lib.rs :: tail_str_tests::tail_str_max_larger_than_len: skipped_small, 355 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: tail_keeps_the_end: skipped_small, 865 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+Counter profile: ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=5ba07df05ea346ce2e6dab3128237a278d071df79ffb1b8fb3ca94561383805d
+Accepted changes: 0
+Model trials: 0

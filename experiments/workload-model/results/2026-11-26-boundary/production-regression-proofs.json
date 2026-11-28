@@ -1,0 +1,16 @@
+{
+  "utf8": {
+    "test": "tail_keeps_whole_unicode_characters_at_byte_limits",
+    "source": "src/hashutil.rs",
+    "fault": "four_byte_text",
+    "original_passed": true,
+    "fault_detected": true
+  },
+  "profile": {
+    "test": "parser_keeps_zero_valued_blocks_in_order",
+    "source": "src/profile.rs",
+    "fault": "zero_block",
+    "original_passed": true,
+    "fault_detected": true
+  }
+}

@@ -74,8 +74,8 @@ def measurements(stderr):
     }
     if not stable or trials:
         raise RuntimeError("measurement has no stable counts or contains model trials")
-    if not run.get("measurement_profile", "").startswith("ram-insn-v2;"):
-        raise RuntimeError("measurement needs the ram-insn-v2 guest bundle")
+    if not run.get("measurement_profile", "").startswith("ram-insn-v4;"):
+        raise RuntimeError("measurement needs the ram-insn-v4 guest bundle")
     return {"run": run, "tests": tests, "database": str(database), "optimization_eligible": any(t["status"] == "measured" for t in tests)}, stable
 
 

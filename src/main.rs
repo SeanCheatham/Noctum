@@ -16,8 +16,10 @@ use noctum::runtime;
 use noctum::web::start_server;
 use noctum::AppState;
 
+mod auto_cli;
 mod devex;
 mod run_cli;
+mod workload_cli;
 
 #[derive(Parser)]
 #[command(name = "noctum")]
@@ -45,7 +47,7 @@ enum Command {
         #[arg(long, default_value = ".")]
         repo: PathBuf,
     },
-    /// Show the latest run, accepted changes, and Git commands
+    /// Show campaign results, accepted changes, and Git commands
     Review {
         #[arg(long, default_value = ".")]
         repo: PathBuf,
@@ -56,6 +58,24 @@ enum Command {
         repo: PathBuf,
         #[arg(long)]
         json: bool,
+        /// Read coverage from a measurement database
+        #[arg(long)]
+        results: Option<PathBuf>,
+    },
+    /// Create a workload patch for review
+    Workload {
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        #[arg(long)]
+        file: String,
+        #[arg(long)]
+        function: String,
+        /// Save the draft in a new directory
+        #[arg(long)]
+        output: PathBuf,
+        /// Describe valid inputs and sources for expected results
+        #[arg(long, default_value = "")]
+        instructions: String,
     },
     Runtime {
         #[command(subcommand)]
@@ -63,6 +83,14 @@ enum Command {
     },
     /// Daemon plus the localhost dashboard
     Start,
+    /// Run workload and optimization checks for morning review
+    Auto {
+        #[arg(long, default_value = ".")]
+        repo: PathBuf,
+        /// Stop after this duration, including setup time
+        #[arg(long = "for", default_value = "8h", value_parser = noctum::campaign::parse_duration)]
+        duration: std::time::Duration,
+    },
     /// One pass, ignoring the window
     Run {
         #[arg(long, conflicts_with = "all")]
@@ -117,7 +145,7 @@ async fn main() -> Result<()> {
     let config = Config::load(cli.config.as_deref())?;
     let log = if matches!(
         &cli.command,
-        Some(Command::Run { .. } | Command::Measure { .. })
+        Some(Command::Run { .. } | Command::Measure { .. } | Command::Auto { .. })
     ) {
         Some(run_cli::CommandLog::new(&config)?)
     } else {
@@ -135,21 +163,26 @@ async fn main() -> Result<()> {
         Command::Init { repo, package } => {
             devex::init(&config, &repo, package.as_deref(), cli.config.as_deref()).await
         }
-        Command::Analyze { repo, json } => {
+        Command::Analyze {
+            repo,
+            json,
+            results,
+        } => {
             let root = devex::repository_root(&repo).await?;
             let protected = if root.join("noctum.toml").exists() {
                 noctum::repo_config::RepoConfig::load(&root)?.protected_paths
             } else {
                 Vec::new()
             };
-            let functions = noctum::analysis::inventory(&root, &protected).await?;
+            let mut functions = noctum::analysis::inventory(&root, &protected).await?;
+            workload_cli::coverage(&config, &root, results.as_deref(), &mut functions).await?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&functions)?);
             } else {
                 println!("Syntax analysis. Types and call targets are not resolved.");
                 for function in &functions {
                     println!(
-                        "{}:{} {}{}: {} memory sites, loop depth {}",
+                        "{}:{} {}{}: {} memory sites, loop depth {}, coverage: {}",
                         function.file,
                         function.line_start,
                         function.function,
@@ -159,8 +192,12 @@ async fn main() -> Result<()> {
                             ""
                         },
                         function.analysis.memory_sites(),
-                        function.analysis.max_loop_depth
+                        function.analysis.max_loop_depth,
+                        function.coverage.label()
                     );
+                    if !function.analysis.is_test {
+                        println!("  {}", function.coverage.advice());
+                    }
                     for finding in &function.analysis.findings {
                         println!(
                             "  {}:{} {}: {}",
@@ -169,12 +206,23 @@ async fn main() -> Result<()> {
                     }
                 }
                 println!("Functions: {}", functions.len());
+                println!("Use noctum workload --file PATH --function NAME --output DIRECTORY to create a draft.");
             }
             Ok(())
         }
+        Command::Workload {
+            repo,
+            file,
+            function,
+            output,
+            instructions,
+        } => workload_cli::create(&config, &repo, &file, &function, &instructions, &output).await,
         Command::Doctor { repo } => devex::doctor(&config, &repo, cli.config.as_deref()).await,
         Command::Review { repo } => devex::review(&config, &repo, cli.config.as_deref()).await,
         Command::Start => start(config, config_path).await,
+        Command::Auto { repo, duration } => {
+            auto_cli::run(config, &repo, duration, log.unwrap()).await
+        }
         Command::Run {
             repo,
             all,

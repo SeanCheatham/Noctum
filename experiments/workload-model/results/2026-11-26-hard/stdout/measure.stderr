@@ -1,0 +1,16 @@
+Log: /Users/sean/Library/Application Support/com.noctum.noctum/logs/run-1795727630905946000-72508.log
+[0s] Prepare measurement of working source
+[0s] preparing: Prepare measurement tools
+[4s] building: measurement
+2026-11-26T21:13:58.727719Z  INFO read active test inventory tests=9
+[12s] measuring: unittests src/lib.rs :: libtest_duration_is_not_part_of_the_comparison
+[16s] measuring: unittests src/lib.rs :: comparable_stdout_tests::fixed_workload_comparison_is_stable
+[20s] measuring: unittests src/lib.rs :: comparable_stdout_tests::malformed_timer_is_left_unchanged
+[25s] measuring: unittests src/lib.rs :: output_comparison_keeps_non_utf8_bytes_and_plain_text_timers
+[29s] measuring: unittests src/lib.rs :: comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved
+[34s] measuring: unittests src/lib.rs :: comparable_stdout_tests::crlf_line_ending_is_preserved
+[38s] measuring: unittests src/lib.rs :: comparable_stdout_tests::line_without_newline_is_preserved
+[42s] measuring: unittests src/lib.rs :: comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged
+[47s] measuring: unittests src/lib.rs :: comparable_stdout_tests::empty_input_is_unchanged
+Results: /Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795727630905946000-72508/report.txt
+[50s] Command completed

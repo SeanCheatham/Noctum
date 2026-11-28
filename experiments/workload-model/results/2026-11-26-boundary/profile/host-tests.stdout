@@ -1,0 +1,25 @@
+
+running 16 tests
+test parse_dump_tests::empty_input_returns_defaults ... ok
+test parse_dump_tests::error_record_joins_remaining_words ... ok
+test parse_dump_tests::blank_lines_and_comments_are_ignored ... ok
+test parse_dump_tests::malformed_total_is_rejected ... ok
+test parse_dump_tests::malformed_pc_is_rejected ... ok
+test parse_dump_tests::maximum_total_and_count_parse ... ok
+test parse_dump_tests::missing_bb_count_is_rejected ... ok
+test parse_dump_tests::missing_total_defaults_to_zero ... ok
+test parse_dump_tests::ordinary_records_keep_order ... ok
+test parse_dump_tests::overflow_pc_text_is_rejected ... ok
+test parse_dump_tests::overflow_total_text_is_rejected ... ok
+test parse_dump_tests::unknown_record_is_rejected ... ok
+test parse_dump_tests::zero_total_and_zero_block_are_preserved ... ok
+test reads_error_record ... ok
+test reads_profile_records ... ok
+test parse_dump_tests::fixed_performance_workload ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -24,6 +24,7 @@ pub struct CargoTarget {
 
 #[derive(Debug, Clone)]
 pub struct ResolvedPackage {
+    pub rust_version: Option<String>,
     pub name: String,
     pub manifest: PathBuf,
     pub manifest_dir: PathBuf,
@@ -166,6 +167,7 @@ pub async fn resolve_package_with(
         });
     }
     Ok(ResolvedPackage {
+        rust_version: package["rust_version"].as_str().map(str::to_owned),
         name: package["name"].as_str().unwrap_or("").to_string(),
         manifest_dir: manifest.parent().unwrap_or(worktree).to_path_buf(),
         manifest,
@@ -419,7 +421,7 @@ async fn build_harnesses(
     parse_artifacts(worktree, &output.stdout, fallback_kind)
 }
 
-fn cargo_diagnostics(output: &crate::process::CmdOutput) -> String {
+pub(crate) fn cargo_diagnostics(output: &crate::process::CmdOutput) -> String {
     let mut other = Vec::new();
     let mut errors = Vec::new();
     for line in output.stdout.lines() {
@@ -549,6 +551,7 @@ pub async fn host_check_with(
         let mut args = vec![
             "test".to_string(),
             "--release".into(),
+            "--message-format=json".into(),
             "--target".into(),
             execution.target().triple().into(),
             "-p".into(),
@@ -566,7 +569,11 @@ pub async fn host_check_with(
     Ok(CheckOutput {
         success: output.success,
         timed_out: output.timed_out,
-        output: output.combined(),
+        output: if repo.check_command.trim().is_empty() {
+            cargo_diagnostics(&output)
+        } else {
+            output.combined()
+        },
     })
 }
 

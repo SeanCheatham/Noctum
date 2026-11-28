@@ -1,0 +1,492 @@
+[
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump",
+    "line_start": 12,
+    "line_end": 55,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 14,
+          "in_loop": false,
+          "detail": "call to Vec::new; verify its type and cost"
+        },
+        {
+          "kind": "growth",
+          "line": 39,
+          "in_loop": true,
+          "detail": "call to push; verify its type and cost"
+        },
+        {
+          "kind": "allocation",
+          "line": 42,
+          "in_loop": true,
+          "detail": "call to collect; verify its type and cost"
+        }
+      ],
+      "calls": [
+        "Ok",
+        "Some",
+        "Vec::new",
+        "collect",
+        "context",
+        "is_empty",
+        "join",
+        "lines",
+        "next",
+        "parse",
+        "parse_pc",
+        "push",
+        "split_whitespace",
+        "starts_with",
+        "trim",
+        "unwrap_or"
+      ],
+      "max_loop_depth": 1,
+      "is_test": false
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+        "state": "ready",
+        "instructions": 215531,
+        "function_instructions": 6300
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::parses_large_values",
+        "state": "insufficient_work",
+        "instructions": 5139,
+        "function_instructions": 55
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::parses_small_records_with_black_box",
+        "state": "insufficient_work",
+        "instructions": 4417,
+        "function_instructions": 63
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "reads_profile_records",
+        "state": "insufficient_work",
+        "instructions": 4524,
+        "function_instructions": 63
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::parses_error_record_with_black_box",
+        "state": "insufficient_work",
+        "instructions": 3733,
+        "function_instructions": 57
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::parses_empty_input",
+        "state": "insufficient_work",
+        "instructions": 2046,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_bad_total",
+        "state": "insufficient_work",
+        "instructions": 3721,
+        "function_instructions": 39
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "reads_error_record",
+        "state": "insufficient_work",
+        "instructions": 3834,
+        "function_instructions": 57
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_bad_pc",
+        "state": "insufficient_work",
+        "instructions": 4104,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_bb_without_count",
+        "state": "insufficient_work",
+        "instructions": 3673,
+        "function_instructions": 42
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_total_without_count",
+        "state": "insufficient_work",
+        "instructions": 3502,
+        "function_instructions": 39
+      },
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_unknown_record",
+        "state": "insufficient_work",
+        "instructions": 4060,
+        "function_instructions": 46
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_pc",
+    "line_start": 57,
+    "line_end": 60,
+    "protected": false,
+    "analysis": {
+      "findings": [
+        {
+          "kind": "allocation",
+          "line": 59,
+          "in_loop": false,
+          "detail": "allocation macro; expansion is not analyzed"
+        }
+      ],
+      "calls": [
+        "strip_prefix",
+        "u64::from_str_radix",
+        "unwrap_or",
+        "with_context"
+      ],
+      "max_loop_depth": 0,
+      "is_test": false
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_bad_pc",
+        "state": "insufficient_work",
+        "instructions": 4104,
+        "function_instructions": 3
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "reads_profile_records",
+    "line_start": 62,
+    "line_end": 68,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "reads_profile_records",
+        "state": "insufficient_work",
+        "instructions": 4524,
+        "function_instructions": 16
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "reads_error_record",
+    "line_start": 70,
+    "line_end": 74,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "reads_error_record",
+        "state": "insufficient_work",
+        "instructions": 3834,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::parses_small_records_with_black_box",
+    "line_start": 81,
+    "line_end": 89,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::parses_small_records_with_black_box",
+        "state": "insufficient_work",
+        "instructions": 4417,
+        "function_instructions": 15
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::parses_empty_input",
+    "line_start": 91,
+    "line_end": 98,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::parses_empty_input",
+        "state": "insufficient_work",
+        "instructions": 2046,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::parses_large_values",
+    "line_start": 100,
+    "line_end": 108,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::parses_large_values",
+        "state": "insufficient_work",
+        "instructions": 5139,
+        "function_instructions": 13
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::parses_error_record_with_black_box",
+    "line_start": 110,
+    "line_end": 116,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump",
+        "unwrap"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::parses_error_record_with_black_box",
+        "state": "insufficient_work",
+        "instructions": 3733,
+        "function_instructions": 4
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::rejects_unknown_record",
+    "line_start": 118,
+    "line_end": 123,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_unknown_record",
+        "state": "insufficient_work",
+        "instructions": 4060,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::rejects_total_without_count",
+    "line_start": 125,
+    "line_end": 130,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_total_without_count",
+        "state": "insufficient_work",
+        "instructions": 3502,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::rejects_bb_without_count",
+    "line_start": 132,
+    "line_end": 137,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_bb_without_count",
+        "state": "insufficient_work",
+        "instructions": 3673,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::rejects_bad_pc",
+    "line_start": 139,
+    "line_end": 144,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_bad_pc",
+        "state": "insufficient_work",
+        "instructions": 4104,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::rejects_bad_total",
+    "line_start": 146,
+    "line_end": 151,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "parse_dump"
+      ],
+      "max_loop_depth": 0,
+      "is_test": true
+    },
+    "coverage": "insufficient_work",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::rejects_bad_total",
+        "state": "insufficient_work",
+        "instructions": 3721,
+        "function_instructions": 6
+      }
+    ]
+  },
+  {
+    "file": "src/lib.rs",
+    "function": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+    "line_start": 153,
+    "line_end": 166,
+    "protected": false,
+    "analysis": {
+      "findings": [],
+      "calls": [
+        "black_box",
+        "len",
+        "parse_dump",
+        "unwrap",
+        "wrapping_add"
+      ],
+      "max_loop_depth": 1,
+      "is_test": true
+    },
+    "coverage": "ready",
+    "workloads": [
+      {
+        "harness": "unittests src/lib.rs",
+        "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+        "state": "ready",
+        "instructions": 215531,
+        "function_instructions": 506
+      }
+    ]
+  }
+]

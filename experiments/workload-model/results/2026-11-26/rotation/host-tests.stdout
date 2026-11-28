@@ -1,0 +1,18 @@
+
+running 8 tests
+test rotation_tests::empty_inputs_are_rotation ... ok
+test rotation_tests::duplicate_bytes_rotation_is_true ... ok
+test rotation_tests::mismatched_lengths_are_not_rotation ... ok
+test rotation_tests::single_byte_inputs ... ok
+test encode_batch ... ok
+test rotation_tests::large_input_rotation_is_true ... ok
+test rotation_tests::large_input_non_rotation_is_false ... ok
+test rotation_tests::fixed_performance_workload ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

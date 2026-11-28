@@ -161,6 +161,7 @@ pub(super) async fn build(bundle: &Path, request: &MeasureRequest) -> Result<Pat
             "--others",
             "--exclude-standard",
             "--exclude=/target/",
+            "--exclude=.DS_Store",
         ],
         &[],
         Duration::from_secs(30),
@@ -236,7 +237,7 @@ pub(super) async fn build(bundle: &Path, request: &MeasureRequest) -> Result<Pat
         "/work/{}",
         cwd.to_str().context("package path must be UTF-8")?
     ));
-    let init = format!("#!/bin/sh\nexport PATH=/bin:/sbin\nmount -t proc proc /proc\nmount -t sysfs sysfs /sys\nmount -t devtmpfs devtmpfs /dev\necho 0 > /proc/sys/kernel/randomize_va_space\necho '0 0 0 0' > /proc/sys/kernel/printk\nexec </dev/console >/dev/console 2>&1\nmount -o bind /work /work || poweroff -f\nmount -o remount,bind,ro /work || poweroff -f\ncd {cwd} || poweroff -f\n/bin/runner /scratch/job /scratch /dev/console\npoweroff -f\n");
+    let init = include_str!("../../qemu/init/init").replace("@WORKDIR@", &cwd);
     archive.entry("init", 0o100755, init.as_bytes())?;
     archive.entry("TRAILER!!!", 0, &[])?;
     archive.output.finish()?.sync_all()?;
@@ -300,10 +301,35 @@ mod tests {
         }
         fs::write(root.join("member/fixtures/input.bin"), b"\0\xff\n").unwrap();
         fs::write(root.join("target/harness"), b"test binary").unwrap();
+        fs::write(root.join(".DS_Store"), b"Finder data").unwrap();
+        fs::write(root.join("member/.DS_Store"), b"Finder data").unwrap();
+        fs::write(root.join("member/fixtures/.DS_Store"), b"tracked fixture").unwrap();
         assert!(
             crate::process::run(&root, "git", &["init", "-q"], &[], Duration::from_secs(10))
                 .await
                 .success
+        );
+        assert!(
+            crate::process::run(
+                &root,
+                "git",
+                &["config", "core.excludesFile", "/dev/null"],
+                &[],
+                Duration::from_secs(10)
+            )
+            .await
+            .success
+        );
+        assert!(
+            crate::process::run(
+                &root,
+                "git",
+                &["add", "-f", "member/fixtures/.DS_Store"],
+                &[],
+                Duration::from_secs(10)
+            )
+            .await
+            .success
         );
         assert!(
             crate::process::run(
@@ -333,7 +359,7 @@ mod tests {
         };
         let input = build(bundle.path(), &request).await.unwrap();
         let mut bytes = Vec::new();
-        flate2::read::MultiGzDecoder::new(File::open(input).unwrap())
+        flate2::read::MultiGzDecoder::new(File::open(&input).unwrap())
             .read_to_end(&mut bytes)
             .unwrap();
         let mut files = std::collections::BTreeMap::new();
@@ -361,6 +387,9 @@ mod tests {
         }
         assert_eq!(files["work/member/fixtures/input.bin"], b"\0\xff\n");
         assert_eq!(files["work/target/harness"], b"test binary");
+        assert!(!files.contains_key("work/.DS_Store"));
+        assert!(!files.contains_key("work/member/.DS_Store"));
+        assert_eq!(files["work/member/fixtures/.DS_Store"], b"tracked fixture");
         assert_eq!(modes["work/vendor/cmark-gfm"], 0o040755);
         assert!(files["work/vendor/cmark-gfm"].is_empty());
         assert_eq!(
@@ -371,6 +400,13 @@ mod tests {
         assert_eq!(
             files["scratch/job"],
             b"/work/target/harness\ntests::fixture\n--exact\n"
+        );
+        let before = fs::read(&input).unwrap();
+        fs::write(root.join(".DS_Store"), b"changed Finder data").unwrap();
+        fs::write(root.join("member/.DS_Store"), b"changed Finder data").unwrap();
+        assert_eq!(
+            fs::read(build(bundle.path(), &request).await.unwrap()).unwrap(),
+            before
         );
         let mut small = request.clone();
         small.memory_mb = 0;

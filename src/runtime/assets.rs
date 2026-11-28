@@ -59,6 +59,11 @@ impl Assets {
             || assets.image != lock.image
             || assets.init != lock.init
             || assets.kernel_sha256 != lock.kernel_sha256
+            || assets.rootfs
+                != data.canonicalize()?.join("runtime").join(format!(
+                    "worker-{}-journal-v1.ext4",
+                    crate::hashutil::sha256_bytes(lock.image.as_bytes())
+                ))
         {
             bail!("worker assets have a different version. Run noctum runtime prepare.");
         }
@@ -113,7 +118,7 @@ pub async fn prepare(data: &Path) -> Result<()> {
     }
     let build = source::identity();
     let base = crate::hashutil::sha256_bytes(lock.image.as_bytes());
-    let rootfs = directory.join(format!("worker-{base}.ext4"));
+    let rootfs = directory.join(format!("worker-{base}-journal-v1.ext4"));
     let source = tempfile::tempdir_in(&directory)?;
     source::write(source.path())?;
     let assets = Assets {

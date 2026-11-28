@@ -1,0 +1,16 @@
+Workload draft
+
+File: src/lib.rs
+Function: equal_pairs
+Source hash: 69ec77451b1f093ebad61303e8d753b8a5fed574d608f2fa12b6b501901b0b9d
+Tests: empty_input, single_and_repeated_inputs, all_same_large_input, all_distinct_input, fixed_performance_workload
+
+Model notes:
+Added deterministic tests for equal_pairs. Input cases: empty input, single byte, repeated bytes, all-same 256-byte input, all-distinct 256-byte input, and a fixed 8-iteration performance workload over a 128-byte all-same input. Expected results for empty, single, and repeated inputs come from the existing tiny_assert test. Expected results for all-same, all-distinct, and the fixed workload are derived from the documented definition of ordered pairs including i == j, not from existing tests. No invalid inputs exist for this function because any byte slice is valid. No clocks, network access, random input, unsafe code, new dependencies, ignored tests, or should_panic were used. Limits: the performance workload is fixed at 8 iterations and is not a timing benchmark. Facts needing user review: the derived expected values 65536, 256, and 131072 should be checked against the intended contract. The existing encode_batch total of 6400 was not reused in the new tests.
+
+Review the inputs, expected results, loop counts, and function calls.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

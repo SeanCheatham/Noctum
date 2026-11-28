@@ -1,0 +1,11 @@
+encode_batch: test
+equal_pairs_tests::all_distinct_input: test
+equal_pairs_tests::all_same_large_input: test
+equal_pairs_tests::empty_input: test
+equal_pairs_tests::fixed_performance_workload: test
+equal_pairs_tests::single_and_repeated_inputs: test
+tiny_assert: test
+
+7 tests, 0 benchmarks
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+     Running unittests src/lib.rs (target/debug/build/workload-pairs/e5f6e9b63b5fd3be/out/workload_pairs-e5f6e9b63b5fd3be)

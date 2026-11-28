@@ -1,0 +1,21 @@
+
+running 12 tests
+test parse_dump_workload_tests::parses_empty_input ... ok
+test parse_dump_workload_tests::rejects_bad_pc ... ok
+test parse_dump_workload_tests::parses_small_records_with_black_box ... ok
+test parse_dump_workload_tests::rejects_total_without_count ... ok
+test parse_dump_workload_tests::rejects_bad_total ... ok
+test parse_dump_workload_tests::rejects_unknown_record ... ok
+test parse_dump_workload_tests::rejects_bb_without_count ... ok
+test parse_dump_workload_tests::parses_error_record_with_black_box ... ok
+test parse_dump_workload_tests::parses_large_values ... ok
+test reads_error_record ... ok
+test reads_profile_records ... ok
+test parse_dump_workload_tests::fixed_workload_parses_records_repeatedly ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

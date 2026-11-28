@@ -1,0 +1,11 @@
+Repository: /private/tmp/noctum-workload-code-20261126/pairs/repo
+Run: 1 (ok)
+Target: aarch64-unknown-linux-musl
+Source: working files, including non-ignored new files
+Source commit: c4ca62fbec47b14388a2b89f6b2555c0cae60c88
+unittests src/lib.rs :: equal_pairs_tests::fixed_performance_workload: measured, 336169 instructions
+unittests src/lib.rs :: encode_batch: measured, 390210 instructions
+unittests src/lib.rs :: equal_pairs_tests::all_distinct_input: measured, 157660 instructions
+Counter profile: ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=a9103337aac0cedb370f8457f6f541353356916d323c21aac5c7ceea33d55abc
+Accepted changes: 0
+Model trials: 0

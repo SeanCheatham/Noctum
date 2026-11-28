@@ -24,7 +24,9 @@ const SCHEMA: &str = include_str!("../grammar/patch_schema.json");
 const DOWNLOAD_ATTEMPTS: u32 = 3;
 const HEALTH_WAIT: Duration = Duration::from_secs(300);
 const COMPLETE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
+const CONTEXT_TOKENS: u32 = 16384;
 const COMPLETION_TOKENS: u32 = 8192;
+const TEMPLATE_HEADROOM: u32 = 256;
 const REASONING_TOKENS: u32 = 2048;
 
 #[derive(Debug, Clone)]
@@ -64,11 +66,6 @@ including indentation. Put every changed line inside a hunk.";
         input.hot.source,
         input.test_source
     );
-    for (name, source) in input.callee_sources {
-        user.push_str(&format!(
-            "\nDirect callee {name}:\n```rust\n{source}\n```\n"
-        ));
-    }
     if let Some(diff) = input.repair_diff {
         user.push_str("\nThe previous diff failed the build or the test suite. Use the original source above as the base for a replacement diff.\n");
         user.push_str(diff);
@@ -79,29 +76,20 @@ including indentation. Put every changed line inside a hunk.";
         user.push_str(output);
         user.push('\n');
     }
-    const CHAR_BUDGET: usize = 48_000;
-    if user.len() > CHAR_BUDGET {
-        user = format!(
-            "Target: {target}\nTest: {}\nHot function: {}\nFile: {}\nLines: {}-{}\nExclusive instructions: {}\nShare of fenced total: {:.4}\n\nHot function source:\n```rust\n{}\n```\n\nTest source:\n```rust\n{}\n```\n",
-            input.test_name,
-            input.hot.name,
-            input.hot.file,
-            input.hot.line_start,
-            input.hot.line_end,
-            input.hot.exclusive,
-            input.hot.share,
-            input.hot.source,
-            input.test_source
-        );
-    }
     vec![
         ChatMessage {
             role: "system".into(),
             content: system.into(),
+            context: Vec::new(),
         },
         ChatMessage {
             role: "user".into(),
             content: user,
+            context: input
+                .callee_sources
+                .iter()
+                .map(|(name, source)| format!("\nDirect callee {name}:\n```rust\n{source}\n```\n"))
+                .collect(),
         },
     ]
 }
@@ -121,11 +109,16 @@ impl LlamaManager {
 }
 
 impl Inferencer for LlamaManager {
-    async fn complete(&self, messages: &[ChatMessage], cancel: &AtomicBool) -> Result<Completion> {
-        ensure_inference_resources(&self.data_dir, self.quant)?;
+    async fn complete(
+        &self,
+        messages: &[ChatMessage],
+        cancel: &AtomicBool,
+        output: &std::path::Path,
+    ) -> Result<Completion> {
         let server = lockfile::server_path(&self.data_dir);
-        let gguf = lockfile::gguf_path(&self.data_dir, self.quant);
-        complete_with(&server, &gguf, messages, cancel).await
+        let gguf = lockfile::gguf_path(self.quant);
+        ensure_gguf_fits(&gguf)?;
+        complete_with(&server, &gguf, messages, cancel, output).await
     }
 }
 
@@ -141,9 +134,14 @@ pub struct LlamaEndpoint {
 }
 
 impl Inferencer for LlamaEndpoint {
-    async fn complete(&self, messages: &[ChatMessage], cancel: &AtomicBool) -> Result<Completion> {
+    async fn complete(
+        &self,
+        messages: &[ChatMessage],
+        cancel: &AtomicBool,
+        output: &std::path::Path,
+    ) -> Result<Completion> {
         ensure_gguf_fits(&self.gguf)?;
-        complete_with(&self.server, &self.gguf, messages, cancel).await
+        complete_with(&self.server, &self.gguf, messages, cancel, output).await
     }
 }
 
@@ -152,11 +150,12 @@ async fn complete_with(
     gguf: &Path,
     messages: &[ChatMessage],
     cancel: &AtomicBool,
+    output: &Path,
 ) -> Result<Completion> {
     if cancel.load(Ordering::SeqCst) {
         bail!("inference cancelled");
     }
-    oneshot(server, gguf, messages, cancel).await
+    oneshot(server, gguf, messages, cancel, output).await
 }
 
 fn ensure_gguf_fits(gguf: &Path) -> Result<()> {
@@ -173,19 +172,17 @@ fn ensure_gguf_fits(gguf: &Path) -> Result<()> {
     Ok(())
 }
 
-fn ensure_inference_resources(data_dir: &Path, quant: ModelQuant) -> Result<()> {
-    ensure_gguf_fits(&lockfile::gguf_path(data_dir, quant))
-}
-
 async fn oneshot(
     server: &Path,
     gguf: &Path,
     messages: &[ChatMessage],
     cancel: &AtomicBool,
+    output: &Path,
 ) -> Result<Completion> {
     let port = ephemeral_port()?;
     let threads = physical_cores().saturating_sub(1).max(1);
-    let log_path = std::env::temp_dir().join(format!("noctum-llama-{port}.log"));
+    std::fs::create_dir_all(output)?;
+    let log_path = output.join("server.log");
     let log_file = std::fs::File::create(&log_path)
         .with_context(|| format!("create {}", log_path.display()))?;
     let lib_dir = server.parent().unwrap_or(Path::new("."));
@@ -211,10 +208,9 @@ async fn oneshot(
         let _ = child.wait().await;
         bail!("{err}\n{}", log_tail(&log_path));
     }
-    let result = chat(&base, messages, cancel).await;
+    let result = chat(&base, messages, cancel, output).await;
     stop_server(pid, &mut child).await;
     let result = result.map_err(|error| anyhow::anyhow!("{error:#}\n{}", log_tail(&log_path)));
-    let _ = std::fs::remove_file(&log_path);
     result
 }
 
@@ -243,12 +239,89 @@ async fn wait_health(base: &str, cancel: &AtomicBool) -> Result<()> {
     bail!("llama-server did not become healthy")
 }
 
-pub async fn chat(base: &str, messages: &[ChatMessage], cancel: &AtomicBool) -> Result<Completion> {
+async fn prompt_request(
+    client: &reqwest::Client,
+    base: &str,
+    endpoint: &str,
+    payload: serde_json::Value,
+    cancel: &AtomicBool,
+) -> Result<serde_json::Value> {
+    tokio::select! {
+        result = async {
+            client.post(format!("{base}/{endpoint}"))
+                .json(&payload).timeout(Duration::from_secs(60)).send().await?
+                .error_for_status()?.json().await
+        } => result.with_context(|| format!("llama-server {endpoint}")),
+        _ = wait_cancel(cancel) => bail!("inference cancelled"),
+    }
+}
+
+async fn budget_messages(
+    base: &str,
+    messages: &[ChatMessage],
+    cancel: &AtomicBool,
+) -> Result<Vec<ChatMessage>> {
+    let client = reqwest::Client::new();
+    let mut messages = messages.to_vec();
+    loop {
+        if cancel.load(Ordering::SeqCst) {
+            bail!("inference cancelled");
+        }
+        let template = prompt_request(
+            &client,
+            base,
+            "apply-template",
+            chat_payload(&messages)?,
+            cancel,
+        )
+        .await?;
+        let prompt = template["prompt"]
+            .as_str()
+            .context("template has no prompt")?;
+        let tokens = prompt_request(
+            &client,
+            base,
+            "tokenize",
+            json!({
+                "content": prompt, "add_special": false, "parse_special": true,
+            }),
+            cancel,
+        )
+        .await?;
+        let count = tokens["tokens"]
+            .as_array()
+            .context("tokenizer has no tokens")?
+            .len();
+        let limit = (CONTEXT_TOKENS - COMPLETION_TOKENS - TEMPLATE_HEADROOM) as usize;
+        if count <= limit {
+            for message in &mut messages {
+                message.content.push_str(&message.context.concat());
+                message.context.clear();
+            }
+            tracing::info!(
+                prompt_tokens = count,
+                output_tokens = COMPLETION_TOKENS,
+                "model context reserved"
+            );
+            return Ok(messages);
+        }
+        let Some(message) = messages
+            .iter_mut()
+            .rev()
+            .find(|message| !message.context.is_empty())
+        else {
+            bail!("required model input has {count} tokens; input limit is {limit} with {COMPLETION_TOKENS} output tokens reserved");
+        };
+        message.context.pop();
+    }
+}
+
+fn chat_payload(messages: &[ChatMessage]) -> Result<serde_json::Value> {
     let schema: serde_json::Value = serde_json::from_str(SCHEMA)?;
-    let payload = json!({
+    Ok(json!({
         "messages": messages.iter().map(|message| json!({
             "role": message.role,
-            "content": message.content,
+            "content": format!("{}{}", message.content, message.context.concat()),
         })).collect::<Vec<_>>(),
         "temperature": 0.2,
         "reasoning_effort": "low",
@@ -261,7 +334,87 @@ pub async fn chat(base: &str, messages: &[ChatMessage], cancel: &AtomicBool) -> 
                 "schema": schema,
             }
         }
-    });
+    }))
+}
+
+#[derive(Default, serde::Serialize)]
+struct ChatStream {
+    content: String,
+    reasoning: String,
+    usage: serde_json::Value,
+    finish_reason: Option<String>,
+}
+
+impl ChatStream {
+    fn event(&mut self, line: &[u8]) -> Result<()> {
+        let Some(data) = line.strip_prefix(b"data:") else {
+            return Ok(());
+        };
+        let data = std::str::from_utf8(data)?.trim();
+        if data == "[DONE]" {
+            return Ok(());
+        }
+        let event: serde_json::Value = serde_json::from_str(data)?;
+        if !event["usage"].is_null() {
+            self.usage = event["usage"].clone();
+        }
+        if let Some(error) = event.get("error") {
+            bail!("model stream error: {error}");
+        }
+        if let Some(choices) = event["choices"].as_array() {
+            for choice in choices {
+                if let Some(text) = choice["delta"]["content"].as_str() {
+                    self.content.push_str(text);
+                }
+                if let Some(text) = choice["delta"]["reasoning_content"].as_str() {
+                    self.reasoning.push_str(text);
+                }
+                if let Some(reason) = choice["finish_reason"].as_str() {
+                    self.finish_reason = Some(reason.into());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn save(&self, output: &Path) -> Result<()> {
+        std::fs::write(output.join("response.txt"), &self.content)?;
+        std::fs::write(output.join("reasoning.txt"), &self.reasoning)?;
+        crate::evidence::write_json(&output.join("response.json"), self)
+    }
+}
+
+pub async fn chat(
+    base: &str,
+    messages: &[ChatMessage],
+    cancel: &AtomicBool,
+    output: &Path,
+) -> Result<Completion> {
+    std::fs::create_dir_all(output)?;
+    crate::evidence::write_json(&output.join("input.json"), &chat_payload(messages)?)?;
+    crate::evidence::write_json(&output.join("status.json"), &json!({"status": "running"}))?;
+    let result = chat_stream(base, messages, cancel, output).await;
+    crate::evidence::write_json(
+        &output.join("status.json"),
+        &json!({
+            "status": if result.is_ok() { "complete" } else if cancel.load(Ordering::SeqCst) { "incomplete" } else { "error" },
+            "error": result.as_ref().err().map(|error| format!("{error:#}")),
+        }),
+    )?;
+    result.map_err(|error| anyhow::anyhow!("{error:#}\nEvidence: {}", output.display()))
+}
+
+async fn chat_stream(
+    base: &str,
+    messages: &[ChatMessage],
+    cancel: &AtomicBool,
+    output: &Path,
+) -> Result<Completion> {
+    let messages = budget_messages(base, messages, cancel).await?;
+    let mut payload = chat_payload(&messages)?;
+    payload["stream"] = json!(true);
+    payload["stream_options"] = json!({"include_usage": true});
+    crate::evidence::write_json(&output.join("request.json"), &payload)?;
     let client = reqwest::Client::new();
     let request = client
         .post(format!("{base}/v1/chat/completions"))
@@ -274,19 +427,61 @@ pub async fn chat(base: &str, messages: &[ChatMessage], cancel: &AtomicBool) -> 
     };
     if !response.status().is_success() {
         let text = response.text().await.unwrap_or_default();
+        std::fs::write(output.join("response.txt"), &text)?;
         bail!("llama-server returned an error: {}", tail_str(&text, 2000));
     }
-    let body: serde_json::Value = tokio::select! {
-        body = response.json() => body.context("parse llama-server response")?,
-        _ = wait_cancel(cancel) => bail!("inference cancelled"),
-    };
-    if body["choices"][0]["finish_reason"] == "length" {
-        bail!("model response reached the output token limit; no patch was applied");
+    let response = receive_stream(response.bytes_stream(), cancel, output).await?;
+    tracing::info!(usage = %response.usage, finish_reason = ?response.finish_reason, "model response saved");
+    match response.finish_reason.as_deref() {
+        Some("length") => {
+            bail!("model response reached the output token limit; no patch was applied")
+        }
+        None => bail!("model stream ended before completion"),
+        _ => parse_completion(&response.content),
     }
-    let content = body["choices"][0]["message"]["content"]
-        .as_str()
-        .context("completion has no content")?;
-    parse_completion(content)
+}
+
+async fn receive_stream<S, B, E>(
+    mut stream: S,
+    cancel: &AtomicBool,
+    output: &Path,
+) -> Result<ChatStream>
+where
+    S: futures_util::Stream<Item = std::result::Result<B, E>> + Unpin,
+    B: AsRef<[u8]>,
+    E: std::error::Error + Send + Sync + 'static,
+{
+    let mut raw = tokio::fs::File::create(output.join("response.sse")).await?;
+    let mut pending = Vec::new();
+    let mut response = ChatStream::default();
+    let mut saved_at = std::time::Instant::now();
+    response.save(output)?;
+    loop {
+        let chunk = tokio::select! {
+            chunk = stream.next() => chunk,
+            _ = wait_cancel(cancel) => { response.save(output)?; bail!("inference cancelled"); },
+        };
+        let Some(chunk) = chunk else {
+            break;
+        };
+        let chunk = chunk?;
+        raw.write_all(chunk.as_ref()).await?;
+        raw.flush().await?;
+        pending.extend_from_slice(chunk.as_ref());
+        while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
+            let line: Vec<_> = pending.drain(..=end).collect();
+            response.event(&line)?;
+        }
+        if saved_at.elapsed() >= Duration::from_secs(1) {
+            response.save(output)?;
+            saved_at = std::time::Instant::now();
+        }
+    }
+    if !pending.is_empty() {
+        response.event(&pending)?;
+    }
+    response.save(output)?;
+    Ok(response)
 }
 
 pub fn parse_completion(content: &str) -> Result<Completion> {
@@ -333,7 +528,7 @@ pub fn server_args(gguf: &Path, port: u16, threads: usize) -> Vec<String> {
         "--port".into(),
         port.to_string(),
         "-c".into(),
-        "16384".into(),
+        CONTEXT_TOKENS.to_string(),
         "-t".into(),
         threads.to_string(),
         "-ngl".into(),
@@ -356,9 +551,7 @@ pub async fn pull(data_dir: &Path, quant: ModelQuant) -> Result<()> {
     let lock = ModelLock::load_quant(quant)?;
     std::fs::create_dir_all(data_dir)?;
     let free = free_bytes(data_dir)?;
-    let gguf = lockfile::gguf_path(data_dir, quant);
-    let model_present = gguf.is_file() && sha256_file(&gguf)? == lock.gguf_sha256;
-    let need = if model_present { 0 } else { lock.gguf_bytes }.saturating_add(512 * 1024 * 1024);
+    let need = 512 * 1024 * 1024;
     if free < need {
         bail!(
             "need {need} free bytes under {}, have {free}",
@@ -366,7 +559,7 @@ pub async fn pull(data_dir: &Path, quant: ModelQuant) -> Result<()> {
         );
     }
     std::fs::create_dir_all(lockfile::model_dir(data_dir))?;
-    std::fs::create_dir_all(data_dir.join("models"))?;
+    crate::model_cache::ensure(&lock).await?;
     download_verified(
         &lock.llama_cpp_url,
         &lockfile::archive_path(data_dir),
@@ -377,7 +570,6 @@ pub async fn pull(data_dir: &Path, quant: ModelQuant) -> Result<()> {
         &lockfile::archive_path(data_dir),
         &lockfile::model_dir(data_dir),
     )?;
-    download_verified(&lock.gguf_url, &gguf, &lock.gguf_sha256).await?;
     lockfile::verify_model(data_dir, quant)?;
     Ok(())
 }
@@ -701,36 +893,258 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sends_low_reasoning_and_the_output_limit() {
-        let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("POST"))
-            .and(wiremock::matchers::path("/v1/chat/completions"))
-            .and(wiremock::matchers::body_partial_json(json!({"reasoning_effort": "low", "max_tokens": 8192})))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(json!({
-                "choices": [{"message": {"content": "{\"summary\":\"shorter\",\"diff\":\"diff --git a/a b/a\\n\"}"}}],
-            })))
-            .expect(1).mount(&server).await;
-        chat(&server.uri(), &[], &AtomicBool::new(false))
-            .await
-            .unwrap();
+    #[ignore = "requires the cached model and server"]
+    async fn cached_server_reserves_output_space() {
+        let data = PathBuf::from(std::env::var_os("NOCTUM_TEST_RUNTIME_DATA").unwrap());
+        let server = lockfile::server_path(&data);
+        let gguf = lockfile::gguf_path(ModelQuant::Q2);
+        let port = ephemeral_port().unwrap();
+        let mut command = tokio::process::Command::new(&server);
+        command
+            .args(server_args(&gguf, port, 2))
+            .current_dir(server.parent().unwrap())
+            .kill_on_drop(true)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        #[cfg(unix)]
+        command.process_group(0);
+        let mut child = command.spawn().unwrap();
+        let base = format!("http://127.0.0.1:{port}");
+        let cancel = AtomicBool::new(false);
+        let result = async {
+            wait_health(&base, &cancel).await?;
+            let messages = build_messages(&PromptInput {
+                test_name: "encode_batch",
+                test_source: "assert_eq!(encode(input), expected);",
+                hot: &hot(),
+                callee_sources: &[(
+                    "large".into(),
+                    "fn helper() { let n = 123; }\n".repeat(2000),
+                )],
+                repair_diff: None,
+                repair_output: None,
+            });
+            let trimmed = budget_messages(&base, &messages, &cancel).await?;
+            assert!(trimmed[1].content.contains("fn encode("));
+            assert!(!trimmed[1].content.contains("fn helper("));
+            let mut payload = chat_payload(&trimmed)?;
+            payload["stream"] = json!(true);
+            payload["stream_options"] = json!({"include_usage": true});
+            payload["max_tokens"] = json!(16);
+            let response = reqwest::Client::new()
+                .post(format!("{base}/v1/chat/completions"))
+                .json(&payload)
+                .timeout(Duration::from_secs(60))
+                .send()
+                .await?
+                .error_for_status()?;
+            let output = tempfile::tempdir()?;
+            let response = receive_stream(response.bytes_stream(), &cancel, output.path()).await?;
+            assert_eq!(response.finish_reason.as_deref(), Some("length"));
+            assert_eq!(response.usage["completion_tokens"], 16);
+            assert!(!response.content.is_empty() || !response.reasoning.is_empty());
+            anyhow::Ok(())
+        }
+        .await;
+        stop_server(child.id().unwrap(), &mut child).await;
+        result.unwrap();
+    }
+
+    async fn mock_prompt_budget(server: &wiremock::MockServer) {
+        wiremock::Mock::given(wiremock::matchers::path("/apply-template"))
+            .respond_with(|request: &wiremock::Request| {
+                let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+                let large = body["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|message| message["content"].as_str().unwrap().contains("LARGE"));
+                wiremock::ResponseTemplate::new(200).set_body_json(json!({
+                    "prompt": if large { "large" } else { "small" }
+                }))
+            })
+            .mount(server)
+            .await;
+        wiremock::Mock::given(wiremock::matchers::path("/tokenize"))
+            .respond_with(|request: &wiremock::Request| {
+                let body: serde_json::Value = serde_json::from_slice(&request.body).unwrap();
+                let count = if body["content"] == "large" {
+                    13_763
+                } else {
+                    100
+                };
+                wiremock::ResponseTemplate::new(200)
+                    .set_body_json(json!({"tokens": vec![1; count]}))
+            })
+            .mount(server)
+            .await;
     }
 
     #[tokio::test]
-    async fn truncated_response_is_not_parsed_as_a_patch() {
+    async fn prompt_budget_drops_context_and_keeps_required_repair() {
         let server = wiremock::MockServer::start().await;
-        wiremock::Mock::given(wiremock::matchers::method("POST"))
-            .respond_with(wiremock::ResponseTemplate::new(200).set_body_json(json!({
-                "choices": [{"finish_reason": "length", "message": {"content": "{\"summary\":"}}],
-            })))
+        mock_prompt_budget(&server).await;
+        let messages = build_messages(&PromptInput {
+            test_name: "encode_batch",
+            test_source: "assert_eq!(encode(input), expected);",
+            hot: &hot(),
+            callee_sources: &[("helper".into(), "LARGE".into())],
+            repair_diff: Some("failed diff"),
+            repair_output: Some("compiler error"),
+        });
+        let trimmed = budget_messages(&server.uri(), &messages, &AtomicBool::new(false))
+            .await
+            .unwrap();
+        assert!(trimmed[1].content.contains("failed diff"));
+        assert!(trimmed[1].content.contains("compiler error"));
+        assert!(trimmed[1].content.contains("fn encode("));
+        assert!(trimmed[1].content.contains("assert_eq!"));
+        assert!(!trimmed[1].content.contains("LARGE"));
+        let requests = server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 4);
+    }
+
+    #[tokio::test]
+    async fn required_input_over_budget_does_not_start_completion() {
+        let server = wiremock::MockServer::start().await;
+        mock_prompt_budget(&server).await;
+        let error = chat(
+            &server.uri(),
+            &[ChatMessage {
+                role: "user".into(),
+                content: "LARGE".into(),
+                context: vec![],
+            }],
+            &AtomicBool::new(false),
+            tempfile::tempdir().unwrap().path(),
+        )
+        .await
+        .unwrap_err();
+        assert!(error.to_string().contains("8192 output tokens reserved"));
+        assert_eq!(server.received_requests().await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn stop_cancels_prompt_token_counting() {
+        let server = wiremock::MockServer::start().await;
+        wiremock::Mock::given(wiremock::matchers::path("/apply-template"))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200)
+                    .set_delay(Duration::from_secs(5))
+                    .set_body_json(json!({"prompt": "text"})),
+            )
+            .mount(&server)
+            .await;
+        let cancel = AtomicBool::new(false);
+        let base = server.uri();
+        let request = budget_messages(&base, &[], &cancel);
+        let stop = async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            cancel.store(true, Ordering::SeqCst);
+        };
+        let (result, _) = tokio::time::timeout(Duration::from_secs(1), async {
+            tokio::join!(request, stop)
+        })
+        .await
+        .unwrap();
+        assert!(result.unwrap_err().to_string().contains("cancelled"));
+    }
+
+    fn sse(event: serde_json::Value) -> String {
+        format!("data: {event}\n\ndata: [DONE]\n\n")
+    }
+
+    #[tokio::test]
+    async fn sends_low_reasoning_and_saves_response_usage() {
+        let server = wiremock::MockServer::start().await;
+        mock_prompt_budget(&server).await;
+        let completion = json!({"summary": "shorter", "diff": "diff --git a/a b/a\n"}).to_string();
+        wiremock::Mock::given(wiremock::matchers::path("/v1/chat/completions"))
+            .and(wiremock::matchers::body_partial_json(
+                json!({"reasoning_effort": "low", "max_tokens": 8192,
+                "stream": true, "stream_options": {"include_usage": true},
+                "messages": [{"role": "user", "content": "required optional"}]}),
+            ))
+            .respond_with(
+                wiremock::ResponseTemplate::new(200).set_body_string(sse(json!({
+                    "choices": [{"delta": {"content": completion}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 100, "completion_tokens": 20}
+                }))),
+            )
             .expect(1)
             .mount(&server)
             .await;
-        let error = chat(&server.uri(), &[], &AtomicBool::new(false))
+        let output = tempfile::tempdir().unwrap();
+        chat(
+            &server.uri(),
+            &[ChatMessage {
+                role: "user".into(),
+                content: "required".into(),
+                context: vec![" optional".into()],
+            }],
+            &AtomicBool::new(false),
+            output.path(),
+        )
+        .await
+        .unwrap();
+        let saved: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(output.path().join("response.json")).unwrap())
+                .unwrap();
+        assert_eq!(saved["usage"]["completion_tokens"], 20);
+        assert_eq!(saved["finish_reason"], "stop");
+        assert_eq!(saved["content"], completion);
+    }
+
+    #[tokio::test]
+    async fn truncated_response_keeps_partial_text_and_reasoning() {
+        let server = wiremock::MockServer::start().await;
+        mock_prompt_budget(&server).await;
+        wiremock::Mock::given(wiremock::matchers::path("/v1/chat/completions"))
+            .respond_with(wiremock::ResponseTemplate::new(200).set_body_string(sse(json!({
+                "choices": [{"finish_reason": "length", "delta": {"content": "{\"summary\":", "reasoning_content": "Compare the source."}}],
+                "usage": {"completion_tokens": 8192}
+            })))).mount(&server).await;
+        let output = tempfile::tempdir().unwrap();
+        let error = chat(&server.uri(), &[], &AtomicBool::new(false), output.path())
             .await
             .unwrap_err();
         assert!(
             error.to_string().contains("output token limit"),
             "{error:#}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(output.path().join("response.txt")).unwrap(),
+            "{\"summary\":"
+        );
+        assert_eq!(
+            std::fs::read_to_string(output.path().join("reasoning.txt")).unwrap(),
+            "Compare the source."
+        );
+        assert!(output.path().join("response.sse").exists());
+    }
+
+    #[tokio::test]
+    async fn cancellation_keeps_received_stream_data() {
+        let output = tempfile::tempdir().unwrap();
+        let event = sse(
+            json!({"choices": [{"delta": {"content": "partial text", "reasoning_content": "partial reasoning"}}]}),
+        );
+        let stream = futures_util::stream::iter(vec![Ok::<_, std::io::Error>(event.as_bytes())])
+            .chain(futures_util::stream::pending());
+        let cancel = AtomicBool::new(false);
+        let stop = async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            cancel.store(true, Ordering::SeqCst);
+        };
+        let (result, _) = tokio::join!(receive_stream(stream, &cancel, output.path()), stop);
+        assert!(result.is_err());
+        assert_eq!(
+            std::fs::read_to_string(output.path().join("response.txt")).unwrap(),
+            "partial text"
+        );
+        assert_eq!(
+            std::fs::read(output.path().join("response.sse")).unwrap(),
+            event.as_bytes()
         );
     }
 

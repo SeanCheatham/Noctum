@@ -1,0 +1,17 @@
+
+running 1 test
+test equal_pairs_tests::all_same_large_input ... FAILED
+
+failures:
+
+failures:
+    equal_pairs_tests::all_same_large_input
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+thread 'equal_pairs_tests::all_same_large_input' (1201377) panicked at src/lib.rs:54:9:
+assertion `left == right` failed
+  left: 0
+ right: 65536
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

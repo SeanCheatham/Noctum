@@ -22,6 +22,7 @@ impl Inferencer for FixedModel {
         &self,
         messages: &[ChatMessage],
         _: &AtomicBool,
+        _output: &std::path::Path,
     ) -> anyhow::Result<Completion> {
         anyhow::ensure!(
             messages[1].content.contains("Optimization goal: Memory"),
@@ -140,6 +141,22 @@ async fn memory_sweep_accepts_a_measured_copy_reduction() {
     let run = db.latest_run(id).await.unwrap().unwrap();
     assert_eq!(run.status, "ok", "{:?}", run.error);
     assert!(run.measurement_profile.contains("allocator=system-v1"));
+    let coverage = db.coverage_for_run(run.id).await.unwrap().unwrap();
+    assert_eq!(
+        coverage.source_hash,
+        noctum::coverage::source_hash(&root).await.unwrap()
+    );
+    for name in ["encode", "encode_other"] {
+        let function = coverage
+            .functions
+            .iter()
+            .find(|function| function.function == name)
+            .unwrap();
+        assert!(function
+            .workloads
+            .iter()
+            .any(|workload| workload.state == noctum::coverage::CoverageState::InsufficientWork));
+    }
     let trials = db.trials_for_run(run.id).await.unwrap();
     assert_eq!(trials.len(), 2, "{trials:?}");
     assert!(

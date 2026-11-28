@@ -1,0 +1,17 @@
+
+running 1 test
+test tail_str_workload_tests::three_byte_char_limits_move_backward_to_char_boundary ... FAILED
+
+failures:
+
+failures:
+    tail_str_workload_tests::three_byte_char_limits_move_backward_to_char_boundary
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
+
+
+thread 'tail_str_workload_tests::three_byte_char_limits_move_backward_to_char_boundary' (1333547) panicked at src/lib.rs:71:9:
+assertion `left == right` failed
+  left: "€"
+ right: ""
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

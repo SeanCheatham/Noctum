@@ -1,0 +1,17 @@
+
+running 1 test
+test tail_keeps_whole_unicode_characters_at_byte_limits ... FAILED
+
+failures:
+
+failures:
+    tail_keeps_whole_unicode_characters_at_byte_limits
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+thread 'tail_keeps_whole_unicode_characters_at_byte_limits' (1314067) panicked at src/lib.rs:37:13:
+assertion `left == right` failed: text="a🦀z", limit=2
+  left: ""
+ right: "🦀z"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

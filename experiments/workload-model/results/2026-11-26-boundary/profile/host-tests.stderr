@@ -1,0 +1,6 @@
+     Locking 1 package to highest compatible version
+   Compiling anyhow v1.0.104
+   Compiling workload-profile v0.1.0 (/private/tmp/noctum-workload-boundary-retry-20261126/profile/repo)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.29s
+     Running unittests src/lib.rs (target/debug/build/workload-profile/43d1a9df11555401/out/workload_profile-43d1a9df11555401)
+   Doc-tests workload_profile

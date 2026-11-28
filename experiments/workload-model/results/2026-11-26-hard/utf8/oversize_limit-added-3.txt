@@ -1,0 +1,17 @@
+
+running 1 test
+test tail_str_tests::tail_str_max_larger_than_len ... FAILED
+
+failures:
+
+failures:
+    tail_str_tests::tail_str_max_larger_than_len
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 6 filtered out; finished in 0.00s
+
+
+thread 'tail_str_tests::tail_str_max_larger_than_len' (1226939) panicked at src/lib.rs:45:9:
+assertion `left == right` failed
+  left: ""
+ right: "abc"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

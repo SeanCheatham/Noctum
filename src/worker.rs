@@ -57,6 +57,10 @@ pub async fn serve() -> Result<()> {
             .await;
             reply(result)
         }
+        Some("semantic") => {
+            let request: crate::semantic::Request = request()?;
+            reply(crate::semantic::resolve(&request).await)
+        }
         Some("profile") => reply((|| {
             Ok((
                 std::fs::read_to_string("/opt/noctum/guest/MEASUREMENT_VERSION")?
@@ -71,13 +75,10 @@ pub async fn serve() -> Result<()> {
                 let destination = r.scratch.clone();
                 let scratch = tempfile::tempdir_in("/runtime/scratch")?;
                 r.scratch = scratch.path().to_path_buf();
-                let measurement = crate::qemu::QemuRunner::at_bundle(
-                    PathBuf::from("/opt/noctum/guest"),
-                    PathBuf::from("/runtime/snapshots"),
-                    r.memory_mb,
-                )
-                .measure(&r)
-                .await;
+                let measurement =
+                    crate::qemu::QemuRunner::at_bundle(PathBuf::from("/opt/noctum/guest"))
+                        .measure(&r)
+                        .await;
                 std::fs::create_dir_all(&destination)?;
                 for name in [
                     "dump.txt",
@@ -89,6 +90,7 @@ pub async fn serve() -> Result<()> {
                     "exit",
                     "map",
                     "job",
+                    "input.sha256",
                 ] {
                     let path = scratch.path().join(name);
                     if path.is_file() {
@@ -117,12 +119,7 @@ async fn supervise() -> Result<()> {
     let gid: u32 = std::env::var("NOCTUM_WORKER_GID")?.parse()?;
     let session = std::env::var("NOCTUM_WORKER_SESSION")?;
     let _ = std::fs::remove_file("/runtime/ready");
-    for directory in [
-        "/runtime/snapshots",
-        "/runtime/scratch",
-        "/cache/cargo",
-        "/cache/home",
-    ] {
+    for directory in ["/runtime/scratch", "/cache/cargo", "/cache/home"] {
         std::fs::create_dir_all(directory)?;
     }
     checked(
@@ -134,6 +131,10 @@ async fn supervise() -> Result<()> {
     let architecture = std::fs::read_to_string("/opt/noctum/guest/ARCH")?;
     if architecture.trim() != crate::target::GuestTarget::native().name() {
         bail!("guest architecture does not match the worker");
+    }
+    let version = std::fs::read_to_string("/opt/noctum/guest/MEASUREMENT_VERSION")?;
+    if version.trim() != crate::qemu::MEASUREMENT_VERSION {
+        bail!("unsupported measurement version; run noctum runtime prepare");
     }
     let owner = format!("{uid}:{gid}");
     for (directory, marker) in [
@@ -153,12 +154,7 @@ async fn supervise() -> Result<()> {
     checked(
         Path::new("/"),
         "chown",
-        &[
-            "-R".into(),
-            owner,
-            "/runtime/snapshots".into(),
-            "/runtime/scratch".into(),
-        ],
+        &["-R".into(), owner, "/runtime/scratch".into()],
     )
     .await?;
     std::fs::write("/runtime/ready", session)?;

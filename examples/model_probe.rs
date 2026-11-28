@@ -98,7 +98,11 @@ async fn main() -> Result<()> {
             let data = args.get(2).context("data directory is missing")?;
             let manager = LlamaManager::new(data, ModelQuant::Q2);
             let completion = manager
-                .complete(&messages(&args[3..])?, &AtomicBool::new(false))
+                .complete(
+                    &messages(&args[3..])?,
+                    &AtomicBool::new(false),
+                    &noctum::evidence::request_directory(&PathBuf::from(data).join("inference"))?,
+                )
                 .await?;
             println!(
                 "{}",
@@ -124,13 +128,15 @@ async fn main() -> Result<()> {
                         Ok(ChatMessage {
                             role: m["role"].as_str().context("role")?.into(),
                             content: m["content"].as_str().context("content")?.into(),
+                            context: Vec::new(),
                         })
                     })
                     .collect::<Result<Vec<_>>>()?;
+                let request_output = directory.join(format!("response-{index}"));
                 let begin = std::time::Instant::now();
                 let cancel = AtomicBool::new(false);
                 let completion = tokio::select! {
-                    result = manager.complete(&messages, &cancel) => result,
+                    result = manager.complete(&messages, &cancel, &request_output) => result,
                     signal = tokio::signal::ctrl_c() => { signal?; break; },
                 };
                 let response = match completion {

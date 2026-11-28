@@ -1,0 +1,17 @@
+
+running 7 tests
+test equal_pairs_tests::empty_input ... ok
+test equal_pairs_tests::single_and_repeated_inputs ... ok
+test tiny_assert ... ok
+test equal_pairs_tests::all_distinct_input ... ok
+test equal_pairs_tests::all_same_large_input ... ok
+test encode_batch ... ok
+test equal_pairs_tests::fixed_performance_workload ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

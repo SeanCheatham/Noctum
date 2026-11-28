@@ -159,6 +159,18 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: runner <job> <scratch> [result-device]\n");
         return 2;
     }
+    {
+        int active = 0;
+        FILE *contract = fopen("/proc/sys/kernel/random/noctum_deterministic", "r");
+        if (contract) {
+            if (fscanf(contract, "%d", &active) != 1) active = 0;
+            fclose(contract);
+        }
+        if (active != 1) {
+            fprintf(stderr, "The kernel does not enable repeatable entropy.\n");
+            return 8;
+        }
+    }
     job = fopen(argv[1], "r");
     if (!job) {
         perror(argv[1]);

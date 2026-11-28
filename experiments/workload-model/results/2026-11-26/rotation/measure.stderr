@@ -1,0 +1,10 @@
+Log: /Users/sean/Library/Application Support/com.noctum.noctum/logs/run-1795726641193517000-61405.log
+[0s] Prepare measurement of working source
+[0s] preparing: Prepare measurement tools
+[4s] building: measurement
+2026-11-26T20:57:29.036901Z  INFO read active test inventory tests=8
+[12s] measuring: unittests src/lib.rs :: rotation_tests::fixed_performance_workload
+[16s] measuring: unittests src/lib.rs :: encode_batch
+[21s] measuring: unittests src/lib.rs :: rotation_tests::large_input_rotation_is_true
+Results: /Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795726641193517000-61405/report.txt
+[24s] Command completed

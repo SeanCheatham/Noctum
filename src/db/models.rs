@@ -38,7 +38,7 @@ pub struct Run {
     pub perf_sha: Option<String>,
 }
 
-#[derive(Debug, Clone, FromRow, Serialize)]
+#[derive(Debug, Clone, FromRow, Serialize, serde::Deserialize)]
 pub struct TestBaseline {
     pub id: i64,
     pub run_id: i64,
@@ -74,7 +74,7 @@ pub struct Candidate {
     pub search_key: String,
 }
 
-#[derive(Debug, Clone, FromRow, Serialize)]
+#[derive(Debug, Clone, FromRow, Serialize, serde::Deserialize)]
 pub struct Trial {
     pub target: String,
     pub id: i64,

@@ -1,0 +1,15 @@
+
+running 1 test
+test held_out::contract ... FAILED
+
+failures:
+
+failures:
+    held_out::contract
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+
+thread 'held_out::contract' (1348771) panicked at src/lib.rs:191:9:
+assertion failed: parse_dump("unknown 1\n").is_err()
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

@@ -249,6 +249,22 @@ pub async fn collect_spans(worktree: &Path) -> Result<HashMap<String, Vec<FnSpan
             std::fs::read_to_string(path).with_context(|| format!("read Rust source {name}"))?;
         map.insert(name.replace('\\', "/"), selector::function_spans(&text));
     }
+    let test_files: std::collections::HashSet<_> = map
+        .keys()
+        .flat_map(|name| selector::test_only_source_files(&root, &worktree.join(name)))
+        .collect();
+    for (name, spans) in &mut map {
+        if worktree
+            .join(name)
+            .canonicalize()
+            .is_ok_and(|path| test_files.contains(&path))
+            || name.starts_with("tests/")
+        {
+            for span in spans {
+                span.is_test = true;
+            }
+        }
+    }
     Ok(map)
 }
 
@@ -260,17 +276,23 @@ pub struct FunctionReport {
     pub line_end: usize,
     pub protected: bool,
     pub analysis: FunctionAnalysis,
+    pub coverage: crate::coverage::CoverageState,
+    pub workloads: Vec<crate::coverage::WorkloadEvidence>,
 }
 
 pub async fn inventory(root: &Path, protected: &[String]) -> Result<Vec<FunctionReport>> {
     let mut out = Vec::new();
     for (file, spans) in collect_spans(root).await? {
         for span in spans {
+            let mut analysis = analyze(&span.source, span.line_start);
+            analysis.is_test |= span.is_test || file.starts_with("tests/");
             out.push(FunctionReport {
                 protected: protected
                     .iter()
                     .any(|pattern| glob_match::glob_match(pattern, &file)),
-                analysis: analyze(&span.source, span.line_start),
+                analysis,
+                coverage: crate::coverage::CoverageState::Unknown,
+                workloads: Vec::new(),
                 file: file.clone(),
                 function: span.path,
                 line_start: span.line_start,

@@ -4,29 +4,38 @@
 
 pub mod analysis;
 pub mod builder;
+pub mod campaign;
 pub mod config;
+pub mod coverage;
 pub mod daemon;
 pub mod db;
+pub mod diagnostics;
 pub mod diffcheck;
+pub mod evidence;
 pub mod fence;
 pub mod gate;
 pub mod hashutil;
 pub mod lockfile;
 pub mod model;
+mod model_cache;
 pub mod optimization;
 pub mod orchestrator;
 pub mod ports;
 pub mod process;
 pub mod profile;
 pub mod qemu;
+pub mod regression;
 pub mod repo_config;
 pub mod runtime;
 pub mod selector;
+pub mod semantic;
 pub mod skip;
+pub mod static_tools;
 pub mod target;
 pub mod web;
 #[cfg(feature = "worker")]
 pub mod worker;
+pub mod workload;
 pub mod worktree;
 
 use std::path::PathBuf;

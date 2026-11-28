@@ -1,0 +1,23 @@
+Log: /Users/sean/Library/Application Support/com.noctum.noctum/logs/run-1795734589114144000-29015.log
+[0s] Prepare measurement of working source
+[0s] preparing: Prepare measurement tools
+[4s] building: measurement
+2026-11-26T23:09:58.018223Z  INFO read active test inventory tests=16
+[13s] measuring: unittests src/lib.rs :: parse_dump_tests::maximum_total_and_count_parse
+[17s] measuring: unittests src/lib.rs :: parse_dump_tests::fixed_performance_workload
+[21s] measuring: unittests src/lib.rs :: parse_dump_tests::ordinary_records_keep_order
+[26s] measuring: unittests src/lib.rs :: parse_dump_tests::zero_total_and_zero_block_are_preserved
+[30s] measuring: unittests src/lib.rs :: parse_dump_tests::empty_input_returns_defaults
+[34s] measuring: unittests src/lib.rs :: parse_dump_tests::blank_lines_and_comments_are_ignored
+[39s] measuring: unittests src/lib.rs :: reads_profile_records
+[43s] measuring: unittests src/lib.rs :: parse_dump_tests::missing_total_defaults_to_zero
+[47s] measuring: unittests src/lib.rs :: parse_dump_tests::error_record_joins_remaining_words
+[51s] measuring: unittests src/lib.rs :: reads_error_record
+[56s] measuring: unittests src/lib.rs :: parse_dump_tests::overflow_total_text_is_rejected
+[60s] measuring: unittests src/lib.rs :: parse_dump_tests::overflow_pc_text_is_rejected
+[64s] measuring: unittests src/lib.rs :: parse_dump_tests::malformed_total_is_rejected
+[69s] measuring: unittests src/lib.rs :: parse_dump_tests::malformed_pc_is_rejected
+[73s] measuring: unittests src/lib.rs :: parse_dump_tests::missing_bb_count_is_rejected
+[77s] measuring: unittests src/lib.rs :: parse_dump_tests::unknown_record_is_rejected
+Results: /Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795734589114144000-29015/report.txt
+[81s] Command completed

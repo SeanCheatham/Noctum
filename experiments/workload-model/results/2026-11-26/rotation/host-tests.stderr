@@ -1,0 +1,4 @@
+   Compiling workload-rotation v0.1.0 (/private/tmp/noctum-workload-code-20261126/rotation/repo)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.55s
+     Running unittests src/lib.rs (target/debug/build/workload-rotation/f0e1bcf8e1545188/out/workload_rotation-f0e1bcf8e1545188)
+   Doc-tests workload_rotation

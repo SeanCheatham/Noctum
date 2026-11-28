@@ -1,0 +1,48 @@
+{
+  "utf8": [
+    {
+      "fault": "zero_limit",
+      "existing_examples_passed": true,
+      "reference_detected_fault": true
+    },
+    {
+      "fault": "oversize_limit",
+      "existing_examples_passed": true,
+      "reference_detected_fault": true
+    },
+    {
+      "fault": "four_byte_text",
+      "existing_examples_passed": true,
+      "reference_detected_fault": true
+    }
+  ],
+  "stdout": [
+    {
+      "fault": "two_decimal_points",
+      "existing_examples_passed": true,
+      "reference_detected_fault": true
+    },
+    {
+      "fault": "line_endings",
+      "existing_examples_passed": true,
+      "reference_detected_fault": true
+    }
+  ],
+  "profile": [
+    {
+      "fault": "missing_total",
+      "existing_examples_passed": true,
+      "reference_detected_fault": true
+    },
+    {
+      "fault": "zero_block",
+      "existing_examples_passed": true,
+      "reference_detected_fault": true
+    },
+    {
+      "fault": "unknown_record",
+      "existing_examples_passed": true,
+      "reference_detected_fault": true
+    }
+  ]
+}

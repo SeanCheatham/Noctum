@@ -102,6 +102,16 @@ impl Database {
             sqlx::query("ALTER TABLE runs ADD COLUMN measurement_profile TEXT NOT NULL DEFAULT 'legacy-tb-v1'")
                 .execute(&self.pool).await?;
         }
+        let coverage_column: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM pragma_table_info('runs') WHERE name = 'coverage_json'",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        if coverage_column.is_none() {
+            sqlx::query("ALTER TABLE runs ADD COLUMN coverage_json TEXT")
+                .execute(&self.pool)
+                .await?;
+        }
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS test_baselines (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -159,6 +169,15 @@ impl Database {
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 trial_id INTEGER NOT NULL UNIQUE REFERENCES trials(id) ON DELETE CASCADE,
                 git_sha TEXT NOT NULL
+            )",
+        )
+        .execute(&self.pool)
+        .await?;
+        sqlx::query(
+            "CREATE TABLE IF NOT EXISTS candidate_sources (
+                candidate_id INTEGER PRIMARY KEY REFERENCES candidates(id) ON DELETE CASCADE,
+                file_blob TEXT NOT NULL,
+                source TEXT NOT NULL
             )",
         )
         .execute(&self.pool)
@@ -382,6 +401,24 @@ impl Database {
         Ok(())
     }
 
+    pub async fn workload_scan_history(&self, run_id: i64) -> Result<Vec<(String, String, i64)>> {
+        Ok(sqlx::query_as(
+            "SELECT harness, test_name, insn_count FROM (
+                 SELECT b.harness, b.test_name, b.insn_count,
+                     ROW_NUMBER() OVER (PARTITION BY b.harness, b.test_name ORDER BY b.id DESC) AS position
+                 FROM test_baselines b
+                 JOIN runs r ON r.id = b.run_id JOIN runs current ON current.id = ?
+                 WHERE r.repository_id = current.repository_id AND r.target = current.target
+                 AND r.measurement_profile = current.measurement_profile
+                 AND r.package IS current.package AND r.id < current.id
+                 AND b.status IN ('measured', 'skipped_small') AND b.insn_count IS NOT NULL
+             ) WHERE position = 1",
+        )
+        .bind(run_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     pub async fn baselines_for_run(&self, run_id: i64) -> Result<Vec<TestBaseline>> {
         Ok(
             sqlx::query_as("SELECT * FROM test_baselines WHERE run_id = ? ORDER BY id")
@@ -389,6 +426,41 @@ impl Database {
                 .fetch_all(&self.pool)
                 .await?,
         )
+    }
+
+    pub async fn save_coverage(
+        &self,
+        run_id: i64,
+        report: &crate::coverage::CoverageReport,
+    ) -> Result<()> {
+        sqlx::query("UPDATE runs SET coverage_json = ? WHERE id = ?")
+            .bind(serde_json::to_string(report)?)
+            .bind(run_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn coverage_for_run(
+        &self,
+        run_id: i64,
+    ) -> Result<Option<crate::coverage::CoverageReport>> {
+        let column: Option<String> = sqlx::query_scalar(
+            "SELECT name FROM pragma_table_info('runs') WHERE name = 'coverage_json'",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        if column.is_none() {
+            return Ok(None);
+        }
+        let json: Option<String> =
+            sqlx::query_scalar("SELECT coverage_json FROM runs WHERE id = ?")
+                .bind(run_id)
+                .fetch_optional(&self.pool)
+                .await?
+                .flatten();
+        json.map(|text| serde_json::from_str(&text).map_err(Into::into))
+            .transpose()
     }
 
     pub async fn insert_candidate(
@@ -502,7 +574,7 @@ impl Database {
             "SELECT t.id FROM trials t
              JOIN candidates c ON c.id = t.candidate_id
              JOIN runs r ON r.id = c.run_id
-             WHERE r.repository_id = ? AND c.test_name = ? AND c.symbol = ? AND c.file_blob = ? AND r.target = ? AND r.measurement_profile = ? AND t.status != 'error'
+             WHERE r.repository_id = ? AND c.test_name = ? AND c.symbol = ? AND c.file_blob = ? AND r.target = ? AND r.measurement_profile = ? AND t.status NOT IN ('error', 'incomplete')
              LIMIT 1",
         )
         .bind(repository_id)
@@ -542,6 +614,46 @@ impl Database {
         )
     }
 
+    pub async fn latest_measured_candidates(&self, repository_id: i64) -> Result<Vec<Candidate>> {
+        Ok(sqlx::query_as(
+            "SELECT c.* FROM candidates c JOIN runs r ON r.id = c.run_id
+             WHERE r.repository_id = ? AND c.exclusive_count > 0
+             AND NOT EXISTS (
+                SELECT 1 FROM candidates newer JOIN runs nr ON nr.id = newer.run_id
+                WHERE nr.repository_id = r.repository_id AND newer.file = c.file
+                AND newer.symbol = c.symbol AND newer.harness = c.harness
+                AND newer.test_name = c.test_name AND newer.exclusive_count > 0
+                AND newer.id > c.id
+             ) ORDER BY c.file, c.symbol, c.id",
+        )
+        .bind(repository_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    pub async fn save_candidate_source(&self, id: i64, blob: &str, source: &str) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO candidate_sources (candidate_id, file_blob, source) VALUES (?, ?, ?)",
+        )
+        .bind(id)
+        .bind(blob)
+        .bind(source)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn candidate_source(&self, id: i64) -> Result<Option<(String, String)>> {
+        Ok(
+            sqlx::query_as(
+                "SELECT file_blob, source FROM candidate_sources WHERE candidate_id = ?",
+            )
+            .bind(id)
+            .fetch_optional(&self.pool)
+            .await?,
+        )
+    }
+
     async fn trial_select(&self) -> Result<String> {
         let columns = sqlx::query("PRAGMA table_info(candidates)")
             .fetch_all(&self.pool)
@@ -554,7 +666,26 @@ impl Database {
         } else {
             "NULL AS analysis_json"
         };
-        Ok(format!("SELECT r.target, t.*, {analysis}, c.test_name, c.harness, c.symbol, c.file
+        let columns = sqlx::query("PRAGMA table_info(trials)")
+            .fetch_all(&self.pool)
+            .await?;
+        let memory = |name: &str| {
+            if columns
+                .iter()
+                .any(|row| row.get::<String, _>("name") == name)
+            {
+                format!("t.{name}")
+            } else {
+                format!("NULL AS {name}")
+            }
+        };
+        let before = memory("memory_before_json");
+        let after = memory("memory_after_json");
+        // Keep the result columns in a fixed order across schema changes.
+        Ok(format!("SELECT r.target, t.id, t.candidate_id, t.status, t.reason,
+            t.model_summary, t.unified_diff, t.baseline_count, t.insn_count,
+            t.improvement_ratio, t.host_check_passed, t.stdout_matched, t.tool_output,
+            {before}, {after}, {analysis}, c.test_name, c.harness, c.symbol, c.file
             FROM trials t JOIN candidates c ON c.id = t.candidate_id JOIN runs r ON r.id = c.run_id"))
     }
 
@@ -631,7 +762,7 @@ impl Database {
         let found: Option<(i64,)> = sqlx::query_as(
             "SELECT t.id FROM trials t JOIN candidates c ON c.id = t.candidate_id JOIN runs r ON r.id = c.run_id
              WHERE r.repository_id = ? AND c.file = ? AND c.symbol = ? AND c.search_key = ?
-             AND r.target = ? AND r.measurement_profile = ? AND t.status != 'error' LIMIT 1")
+             AND r.target = ? AND r.measurement_profile = ? AND t.status NOT IN ('error', 'incomplete') LIMIT 1")
             .bind(repository_id).bind(file).bind(symbol).bind(key).bind(target).bind(profile).fetch_optional(&self.pool).await?;
         Ok(found.is_some())
     }
@@ -654,6 +785,81 @@ impl Database {
 mod tests {
     use super::Database;
     use crate::target::GuestTarget;
+
+    #[tokio::test]
+    async fn scan_history_uses_latest_matching_measurements() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = Database::new(&temp.path().join("perf.db")).await.unwrap();
+        db.run_migrations().await.unwrap();
+        let repo = db.add_repository("/fixture", "fixture").await.unwrap();
+        for (package, profile, count) in [
+            (None, "current", 200),
+            (None, "current", 300),
+            (Some("other"), "current", 400),
+            (None, "old", 500),
+        ] {
+            let run = db
+                .insert_run(repo, "head", package, "ok", None)
+                .await
+                .unwrap();
+            db.set_run_profile(run, profile).await.unwrap();
+            db.insert_baseline(
+                run,
+                "lib",
+                "heavy",
+                "measured",
+                Some(count),
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        }
+        let prior = db.insert_run(repo, "head", None, "ok", None).await.unwrap();
+        db.set_run_profile(prior, "current").await.unwrap();
+        db.insert_baseline(
+            prior,
+            "lib",
+            "small",
+            "skipped_small",
+            Some(7),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let run = db
+            .insert_run(repo, "head", None, "running", None)
+            .await
+            .unwrap();
+        db.set_run_profile(run, "current").await.unwrap();
+        db.insert_baseline(
+            run,
+            "lib",
+            "heavy",
+            "measured",
+            Some(600),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let mut history = db.workload_scan_history(run).await.unwrap();
+        history.sort();
+        assert_eq!(
+            history,
+            vec![
+                ("lib".into(), "heavy".into(), 300),
+                ("lib".into(), "small".into(), 7)
+            ]
+        );
+    }
 
     #[tokio::test]
     async fn target_keeps_run_history_separate() {
@@ -810,6 +1016,25 @@ mod search_tests {
         )
         .await
         .unwrap();
+        db.insert_trial(
+            candidate,
+            "incomplete",
+            Some("Stop requested."),
+            None,
+            Some("saved patch"),
+            Some(100),
+            None,
+            None,
+            false,
+            false,
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(!db
+            .search_exists(repo, "src/lib.rs", "work", "key", target, "profile")
+            .await
+            .unwrap());
         let trial = db
             .insert_trial(
                 candidate,

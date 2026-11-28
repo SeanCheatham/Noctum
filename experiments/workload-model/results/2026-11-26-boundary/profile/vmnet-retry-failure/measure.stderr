@@ -1,0 +1,21 @@
+Log: /Users/sean/Library/Application Support/com.noctum.noctum/logs/run-1795734370709044000-19447.log
+[0s] Prepare measurement of working source
+[0s] preparing: Prepare measurement tools
+[4s] building: measurement
+2026-11-26T23:06:19.168755Z  INFO read active test inventory tests=16
+[12s] measuring: unittests src/lib.rs :: parse_dump_tests::maximum_total_and_count_parse
+[17s] measuring: unittests src/lib.rs :: parse_dump_tests::fixed_performance_workload
+[21s] measuring: unittests src/lib.rs :: parse_dump_tests::ordinary_records_keep_order
+[27s] measuring: unittests src/lib.rs :: parse_dump_tests::zero_total_and_zero_block_are_preserved
+[31s] measuring: unittests src/lib.rs :: parse_dump_tests::empty_input_returns_defaults
+[35s] measuring: unittests src/lib.rs :: parse_dump_tests::blank_lines_and_comments_are_ignored
+[40s] measuring: unittests src/lib.rs :: reads_profile_records
+[44s] measuring: unittests src/lib.rs :: parse_dump_tests::missing_total_defaults_to_zero
+[48s] measuring: unittests src/lib.rs :: parse_dump_tests::error_record_joins_remaining_words
+[53s] measuring: unittests src/lib.rs :: reads_error_record
+[57s] measuring: unittests src/lib.rs :: parse_dump_tests::overflow_total_text_is_rejected
+[61s] measuring: unittests src/lib.rs :: parse_dump_tests::overflow_pc_text_is_rejected
+[66s] measuring: unittests src/lib.rs :: parse_dump_tests::malformed_total_is_rejected
+Results: /Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795734370709044000-19447/report.txt
+[67s] Command failed: unsupported: "failed to create vmnet network with status vmnet_return_t(rawValue: 1001)"
+Error: unsupported: "failed to create vmnet network with status vmnet_return_t(rawValue: 1001)"

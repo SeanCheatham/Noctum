@@ -1,0 +1,12 @@
+encode_batch: test
+rotation_tests::duplicate_bytes_rotation_is_true: test
+rotation_tests::empty_inputs_are_rotation: test
+rotation_tests::fixed_performance_workload: test
+rotation_tests::large_input_non_rotation_is_false: test
+rotation_tests::large_input_rotation_is_true: test
+rotation_tests::mismatched_lengths_are_not_rotation: test
+rotation_tests::single_byte_inputs: test
+
+8 tests, 0 benchmarks
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.00s
+     Running unittests src/lib.rs (target/debug/build/workload-rotation/f0e1bcf8e1545188/out/workload_rotation-f0e1bcf8e1545188)

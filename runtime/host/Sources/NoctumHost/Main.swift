@@ -68,8 +68,10 @@ struct DiagnosticOutput: Writer {
 actor Host {
     private var manager: ContainerManager?
     private var container: LinuxContainer?
+    private var workerNetwork: VmnetNetwork?
     private var closed = false
     private var containerID: String?
+    private var persistentRootfs: URL?
 
     func shutdown() async {
         closed = true
@@ -77,15 +79,38 @@ actor Host {
     }
 
     func stop() async throws {
+        var flushError: Error?
         if let container {
+            // Flush the cache before the VM stops, including error cleanup.
+            var configuration = LinuxProcessConfiguration()
+            configuration.arguments = ["/bin/sync"]
+            configuration.user = .init(uid: 0, gid: 0)
+            do {
+                let process = try await container.exec(UUID().uuidString, configuration: configuration)
+                try await process.start()
+                let result = try await process.wait(timeoutInSeconds: 10)
+                try await process.delete()
+                if result.exitCode != 0 {
+                    throw HostError("The worker cache flush failed.")
+                }
+            } catch {
+                flushError = error
+            }
             try await container.stop()
             self.container = nil
+        }
+        if let persistentRootfs {
+            let file = try FileHandle(forWritingTo: persistentRootfs)
+            try file.synchronize()
+            try file.close()
+            self.persistentRootfs = nil
         }
         if let id = containerID, var manager {
             try manager.delete(id)
             self.manager = nil
             containerID = nil
         }
+        if let flushError { throw flushError }
     }
 
     private func store(_ request: Request) throws -> ImageStore {
@@ -127,7 +152,7 @@ actor Host {
             let source = try await self.image(store(request), reference: image)
             let temporary = URL(filePath: rootfs + ".partial")
             defer { try? FileManager.default.removeItem(at: temporary) }
-            _ = try await EXT4Unpacker(capacityInBytes: (request.rootfsSizeMb ?? 16384) * 1024 * 1024)
+            _ = try await EXT4Unpacker(capacityInBytes: (request.rootfsSizeMb ?? 16384) * 1024 * 1024, journal: .init(defaultMode: .ordered))
                 .unpack(source, for: .current, at: temporary)
             try FileManager.default.moveItem(at: temporary, to: URL(filePath: rootfs))
             return try encode(["rootfs": rootfs])
@@ -150,7 +175,16 @@ actor Host {
             throw HostError("Set the kernel path and image reference.")
         }
         let imageStore = try store(request)
-        let network: Network? = request.network == true ? try VmnetNetwork() : nil
+        let network: Network?
+        if request.network == true {
+            // Keep one network while worker VMs start and stop.
+            if workerNetwork == nil {
+                workerNetwork = try VmnetNetwork()
+            }
+            network = workerNetwork
+        } else {
+            network = nil
+        }
         let bootKernel = Kernel(path: URL(filePath: kernel), platform: .linuxArm)
         var manager: ContainerManager
         if let initfs = request.initfs {
@@ -191,7 +225,7 @@ actor Host {
         if let rootfs = request.rootfs {
             let directory = imageStore.path.appendingPathComponent("containers/\(id)")
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            worker = try await manager.create(id, image: source, rootfs: .block(format: "ext4", source: rootfs, destination: "/"), networking: request.network == true, vm: resources, configuration: configure)
+            worker = try await manager.create(id, image: source, rootfs: .block(format: "ext4", source: rootfs, destination: "/", runtimeOptions: ["vzDiskImageCachingMode=uncached", "vzDiskImageSynchronizationMode=full"]), networking: request.network == true, vm: resources, configuration: configure)
         } else {
             worker = try await manager.create(id, image: source, rootfsSizeInBytes: (request.rootfsSizeMb ?? 4096) * 1024 * 1024, networking: request.network == true, vm: resources, configuration: configure)
         }
@@ -202,6 +236,7 @@ actor Host {
         self.manager = manager
         self.containerID = id
         self.container = worker
+        self.persistentRootfs = request.rootfs.map { URL(fileURLWithPath: $0) }
         try await worker.create()
         guard !closed else { throw HostError("The controller pipe is closed.") }
         try await worker.start()

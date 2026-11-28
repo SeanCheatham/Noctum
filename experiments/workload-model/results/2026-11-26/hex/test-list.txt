@@ -1,0 +1,10 @@
+encode_batch: test
+hex_encode_workload_tests::boundary_bytes_match_existing_format: test
+hex_encode_workload_tests::empty_input_is_empty: test
+hex_encode_workload_tests::fixed_workload_loop_count: test
+hex_encode_workload_tests::large_deterministic_input_matches_repeat_pattern: test
+
+5 tests, 0 benchmarks
+   Compiling workload-hex v0.1.0 (/private/tmp/noctum-workload-code-20261126/hex/repo)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s
+     Running unittests src/lib.rs (target/debug/build/workload-hex/758b139e426a3340/out/workload_hex-758b139e426a3340)

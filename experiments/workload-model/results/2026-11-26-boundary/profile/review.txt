@@ -1,0 +1,22 @@
+Workload draft
+
+File: src/lib.rs
+Function: parse_dump
+Source hash: abe1ba2d3749c12197b49fc42e5ade75b40093059e4954051dee8679d584df23
+Tests: empty_input_returns_defaults, zero_total_and_zero_block_are_preserved, ordinary_records_keep_order, maximum_total_and_count_parse, overflow_total_text_is_rejected, overflow_pc_text_is_rejected, missing_total_defaults_to_zero, missing_bb_count_is_rejected, malformed_total_is_rejected, malformed_pc_is_rejected, unknown_record_is_rejected, error_record_joins_remaining_words, blank_lines_and_comments_are_ignored, fixed_performance_workload
+
+Case checklist. These hints use syntax. Types and call targets are not resolved.
+- Check empty, zero, ordinary, boundary, and invalid inputs where the function permits them. Zero-valued data and empty input are different cases.
+- Give each applicable case a test and an expected result. List the source for that result. Explain any case that cannot be tested.
+- Numeric records: include valid zero values, ordinary values, maximum values, overflow, missing fields, and malformed fields. Exercise zero in each numeric field as the grammar permits. Include a complete valid zero-valued record. Assert all returned record fields and their order, including zero-valued records when the source keeps them. Empty input, missing fields, and a zero total alone do not test preservation of a zero-valued record. For overflow, use an explicit out-of-range text literal or construct the text with a wider integer type. Do not compute MAX + 1 in the target integer type or unwrap checked arithmetic that must fail. The input must reach the parser. Keep overflow text valid in every other respect; unsupported separators or digits test malformed input instead of overflow.
+
+Model notes:
+Added deterministic tests for parse_dump in src/lib.rs. Results are derived from the visible source behavior and nearby tests, not from an external spec. Mapping: empty input -> empty_input_returns_defaults (source: unwrap_or(0), empty blocks, error None); zero total plus zero block -> zero_total_and_zero_block_are_preserved (source: parser keeps zero values and pushes (0,0)); ordinary records -> ordinary_records_keep_order (source: existing reads_profile_records pattern); maximum total/count/pc -> maximum_total_and_count_parse (source: u64::MAX literals and from_str_radix behavior); overflow total -> overflow_total_text_is_rejected (source: parse::<u64> failure on 18446744073709551616); overflow pc -> overflow_pc_text_is_rejected (source: from_str_radix failure on 0x10000000000000000); missing total -> missing_total_defaults_to_zero (source: total.unwrap_or(0)); missing bb count -> missing_bb_count_is_rejected (source: context("bb is missing a count")); malformed total -> malformed_total_is_rejected (source: parse::<u64> context); malformed pc -> malformed_pc_is_rejected (source: parse_pc context); unknown record -> unknown_record_is_rejected (source: bail unknown profile record); error record -> error_record_joins_remaining_words (source: parts.collect().join(" ")); blanks/comments -> blank_lines_and_comments_are_ignored (source: trim/is_empty/starts_with('#')); fixed performance workload -> fixed_performance_workload (100 iterations, fixed text, black_box inputs/results). Limits: no external requirements document was provided, so exact error messages are not asserted; only success/failure is checked. Duplicate total/error records and repeated bb records are not specified by the visible source and are not asserted beyond current behavior. No clocks, network, random input, unsafe code, new dependencies, ignored tests, or should_panic were used.
+
+Review the inputs, expected results, loop counts, and function calls.
+The checklist is guidance. Syntax checks do not establish that every case is covered.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

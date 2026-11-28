@@ -1,0 +1,16 @@
+Workload draft
+
+File: src/lib.rs
+Function: is_rotation
+Source hash: fa0b3dbb14cb10301f75f933dfd9134d7e5e0fde9af7392e1ecd7a8c09bbacca
+Tests: empty_inputs_are_rotation, single_byte_inputs, mismatched_lengths_are_not_rotation, duplicate_bytes_rotation_is_true, large_input_rotation_is_true, large_input_non_rotation_is_false, fixed_performance_workload
+
+Model notes:
+Added deterministic Rust tests for is_rotation in src/lib.rs. Input cases: empty/empty, single-byte same/different, mismatched lengths, duplicate bytes, 1024-byte deterministic rotation and non-rotation, and a fixed 64-iteration performance workload over a 256-byte deterministic input. Expected results come from existing tests (empty true, abcd/cdab true, abcd/abdc false, a/b"" false, shift-constructed rotations true) and from rotation-by-construction for the large/performance cases; no expected values were invented. Limits: no timing or benchmark assertions, no clocks/network/randomness/unsafe/new dependencies/ignored tests/should_panic; the performance test only fixes iteration count and verifies the work completes, not speed. Facts needing review: large non-rotation case relies on a single byte change not being a rotation of the deterministic input; if the function is later optimized or changed, review whether the fixed workload remains meaningful.
+
+Review the inputs, expected results, loop counts, and function calls.
+The draft passed syntax, edit, and patch application checks only. It has not been built or measured.
+After review, use git apply --recount with workload.patch from the repository root.
+Run noctum measure --test NAME for each added test.
+Use the report to check stable counts and measured execution of the selected function.
+A stable measurement does not establish complete behavior coverage.

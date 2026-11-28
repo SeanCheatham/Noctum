@@ -1,0 +1,1375 @@
+{
+  "started_at": "2026-11-26T21:02:11.622592+00:00",
+  "model": {
+    "url": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/Old_Support/Inkling-2-Mini-UD-Q2_K_XL.gguf_file",
+    "filename": "Inkling-2-Mini-UD-Q2_K_XL.gguf",
+    "sha256": "20292e8142b69535ca88a5d04439d0fdeb4dc698d44c002dca706dcf92901441",
+    "bytes": 9138715328
+  },
+  "model_lock_sha256": "79734b37503184db1644b40eadf90c4ee11f704d82a662fff4f167e5a534bd52",
+  "workload_source_sha256": "c595d9642521e46aef990eb2cabe5e566890ede5e6cfe8ab6c0a4cc3f96cab3d",
+  "binary_sha256": "24f2fec31a3643e8378efdbe094c935b7cf69119cde2e8db02050a2bd5f10d28",
+  "cases": {
+    "utf8": {
+      "function": "tail_str",
+      "source_sha256": "fab1177f6d5804980b1dccc1818f730d7f4a5aa7306292035cb0e336785af987",
+      "draft": {
+        "exit_code": 0,
+        "seconds": 207.09
+      },
+      "source_preserved": true,
+      "apply": {
+        "exit_code": 0,
+        "seconds": 0.01
+      },
+      "host_tests": {
+        "exit_code": 0,
+        "seconds": 0.95
+      },
+      "generated_tests": [
+        "tail_str_tests::tail_str_empty_input_and_zero_max",
+        "tail_str_tests::tail_str_fixed_workload",
+        "tail_str_tests::tail_str_large_input_suffix_limit",
+        "tail_str_tests::tail_str_max_larger_than_len",
+        "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix"
+      ],
+      "fault_checks": [
+        {
+          "fault": "zero_limit",
+          "existing_tests_passed": true,
+          "added_tests_detected_fault": true,
+          "reference_detected_fault": true,
+          "existing_tests": [
+            {
+              "test": "tail_keeps_the_end",
+              "exit_code": 0
+            }
+          ],
+          "added_tests": [
+            {
+              "test": "tail_str_tests::tail_str_empty_input_and_zero_max",
+              "exit_code": 101
+            },
+            {
+              "test": "tail_str_tests::tail_str_fixed_workload",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_large_input_suffix_limit",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_max_larger_than_len",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+              "exit_code": 0
+            }
+          ]
+        },
+        {
+          "fault": "oversize_limit",
+          "existing_tests_passed": true,
+          "added_tests_detected_fault": true,
+          "reference_detected_fault": true,
+          "existing_tests": [
+            {
+              "test": "tail_keeps_the_end",
+              "exit_code": 0
+            }
+          ],
+          "added_tests": [
+            {
+              "test": "tail_str_tests::tail_str_empty_input_and_zero_max",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_fixed_workload",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_large_input_suffix_limit",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_max_larger_than_len",
+              "exit_code": 101
+            },
+            {
+              "test": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+              "exit_code": 0
+            }
+          ]
+        },
+        {
+          "fault": "four_byte_text",
+          "existing_tests_passed": true,
+          "added_tests_detected_fault": false,
+          "reference_detected_fault": true,
+          "existing_tests": [
+            {
+              "test": "tail_keeps_the_end",
+              "exit_code": 0
+            }
+          ],
+          "added_tests": [
+            {
+              "test": "tail_str_tests::tail_str_empty_input_and_zero_max",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_fixed_workload",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_large_input_suffix_limit",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_max_larger_than_len",
+              "exit_code": 0
+            },
+            {
+              "test": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+              "exit_code": 0
+            }
+          ]
+        }
+      ],
+      "new_faults_detected": 2,
+      "measure": {
+        "exit_code": 0,
+        "seconds": 37.74
+      },
+      "measurement_kept_source": true,
+      "baselines": [
+        {
+          "id": 1,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "tail_str_tests::tail_str_fixed_workload",
+          "status": "measured",
+          "insn_count": 42487,
+          "stdout_sha256": "16fb10a3b3217f559297ea48ce07e04d34046b3607f04a5f876292291b04f791",
+          "binary_sha256": "c0d972e87c42098486c1b1aa3c4039e6ce786ca235a62c610e2595ef1be810dc",
+          "wall_ms": 669,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 2,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "tail_str_tests::tail_str_empty_input_and_zero_max",
+          "status": "skipped_small",
+          "insn_count": 89,
+          "stdout_sha256": "9d5d599a484408ca590a8d47ad88e769deee8ecff1e14695073e8346254bdf1c",
+          "binary_sha256": "c0d972e87c42098486c1b1aa3c4039e6ce786ca235a62c610e2595ef1be810dc",
+          "wall_ms": 677,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 3,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+          "status": "skipped_small",
+          "insn_count": 420,
+          "stdout_sha256": "ce2807361ecd0dc31d5e8ad6b9ba83beee8d82312ea06cf9d90e950bd416f493",
+          "binary_sha256": "c0d972e87c42098486c1b1aa3c4039e6ce786ca235a62c610e2595ef1be810dc",
+          "wall_ms": 681,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 4,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "tail_str_tests::tail_str_large_input_suffix_limit",
+          "status": "measured",
+          "insn_count": 23472,
+          "stdout_sha256": "ee7903b1f9bbe34b018a0a3fb2ff2fb324921939cf2a58377d272542bff8e3a0",
+          "binary_sha256": "c0d972e87c42098486c1b1aa3c4039e6ce786ca235a62c610e2595ef1be810dc",
+          "wall_ms": 678,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 5,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "tail_str_tests::tail_str_max_larger_than_len",
+          "status": "skipped_small",
+          "insn_count": 355,
+          "stdout_sha256": "909ebbc7cadac0ebeb9b901ca3db0433cf6fb4d2ab7eb988c62d01b77e67e50c",
+          "binary_sha256": "c0d972e87c42098486c1b1aa3c4039e6ce786ca235a62c610e2595ef1be810dc",
+          "wall_ms": 680,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 6,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "tail_keeps_the_end",
+          "status": "skipped_small",
+          "insn_count": 865,
+          "stdout_sha256": "2540d7b88902bbce553ad89b621cacb78af99ae0532b0cfaf8781fe61cd0a107",
+          "binary_sha256": "c0d972e87c42098486c1b1aa3c4039e6ce786ca235a62c610e2595ef1be810dc",
+          "wall_ms": 667,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        }
+      ],
+      "results_database": "/Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795727593399241000-70544/results.db",
+      "function_coverage": [
+        {
+          "file": "src/lib.rs",
+          "function": "tail_str",
+          "workloads": [
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "tail_str_tests::tail_str_fixed_workload",
+              "state": "ready",
+              "instructions": 42487,
+              "function_instructions": 1800
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "tail_str_tests::tail_str_empty_input_and_zero_max",
+              "state": "insufficient_work",
+              "instructions": 89,
+              "function_instructions": 31
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+              "state": "insufficient_work",
+              "instructions": 420,
+              "function_instructions": 18
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "tail_str_tests::tail_str_large_input_suffix_limit",
+              "state": "ready",
+              "instructions": 23472,
+              "function_instructions": 18
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "tail_str_tests::tail_str_max_larger_than_len",
+              "state": "insufficient_work",
+              "instructions": 355,
+              "function_instructions": 15
+            }
+          ]
+        }
+      ],
+      "generated_stable_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "tail_str_tests::tail_str_fixed_workload",
+          "state": "ready",
+          "instructions": 42487,
+          "function_instructions": 1800
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "tail_str_tests::tail_str_empty_input_and_zero_max",
+          "state": "insufficient_work",
+          "instructions": 89,
+          "function_instructions": 31
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix",
+          "state": "insufficient_work",
+          "instructions": 420,
+          "function_instructions": 18
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "tail_str_tests::tail_str_large_input_suffix_limit",
+          "state": "ready",
+          "instructions": 23472,
+          "function_instructions": 18
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "tail_str_tests::tail_str_max_larger_than_len",
+          "state": "insufficient_work",
+          "instructions": 355,
+          "function_instructions": 15
+        }
+      ],
+      "generated_ready_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "tail_str_tests::tail_str_fixed_workload",
+          "state": "ready",
+          "instructions": 42487,
+          "function_instructions": 1800
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "tail_str_tests::tail_str_large_input_suffix_limit",
+          "state": "ready",
+          "instructions": 23472,
+          "function_instructions": 18
+        }
+      ],
+      "generated_performance_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "tail_str_tests::tail_str_fixed_workload",
+          "state": "ready",
+          "instructions": 42487,
+          "function_instructions": 1800
+        }
+      ],
+      "target": "aarch64-unknown-linux-musl",
+      "measurement_profile": "ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=5ba07df05ea346ce2e6dab3128237a278d071df79ffb1b8fb3ca94561383805d",
+      "analyze": {
+        "exit_code": 0,
+        "seconds": 0.04
+      },
+      "analyzed_coverage": "ready",
+      "draft_binary_sha256": "24f2fec31a3643e8378efdbe094c935b7cf69119cde2e8db02050a2bd5f10d28",
+      "measure_binary_sha256": "5048a6c4b34a8c90b496ffbd4fa8368e262b3c02c64fe77d95db82ce26c44241",
+      "faults_validated": true,
+      "largest_existing_test_instructions": 865,
+      "fixed_function_share": 0.04236590015769529,
+      "fixed_function_meets_default_hot_share": true
+    },
+    "stdout": {
+      "function": "comparable_stdout",
+      "source_sha256": "c8b28345b716a23f575714f0410af176edc8495fbed6aa2430900c9af31770c5",
+      "draft": {
+        "exit_code": 0,
+        "seconds": 127.25
+      },
+      "source_preserved": true,
+      "apply": {
+        "exit_code": 0,
+        "seconds": 0.01
+      },
+      "host_tests": {
+        "exit_code": 0,
+        "seconds": 0.4
+      },
+      "generated_tests": [
+        "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+        "comparable_stdout_tests::crlf_line_ending_is_preserved",
+        "comparable_stdout_tests::empty_input_is_unchanged",
+        "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+        "comparable_stdout_tests::line_without_newline_is_preserved",
+        "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+        "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged"
+      ],
+      "fault_checks": [
+        {
+          "fault": "two_decimal_points",
+          "existing_tests_passed": true,
+          "added_tests_detected_fault": true,
+          "reference_detected_fault": true,
+          "existing_tests": [
+            {
+              "test": "libtest_duration_is_not_part_of_the_comparison",
+              "exit_code": 0
+            },
+            {
+              "test": "output_comparison_keeps_non_utf8_bytes_and_plain_text_timers",
+              "exit_code": 0
+            }
+          ],
+          "added_tests": [
+            {
+              "test": "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::crlf_line_ending_is_preserved",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::empty_input_is_unchanged",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::line_without_newline_is_preserved",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+              "exit_code": 101
+            },
+            {
+              "test": "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged",
+              "exit_code": 0
+            }
+          ]
+        },
+        {
+          "fault": "line_endings",
+          "existing_tests_passed": true,
+          "added_tests_detected_fault": true,
+          "reference_detected_fault": true,
+          "existing_tests": [
+            {
+              "test": "libtest_duration_is_not_part_of_the_comparison",
+              "exit_code": 0
+            },
+            {
+              "test": "output_comparison_keeps_non_utf8_bytes_and_plain_text_timers",
+              "exit_code": 0
+            }
+          ],
+          "added_tests": [
+            {
+              "test": "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::crlf_line_ending_is_preserved",
+              "exit_code": 101
+            },
+            {
+              "test": "comparable_stdout_tests::empty_input_is_unchanged",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::line_without_newline_is_preserved",
+              "exit_code": 101
+            },
+            {
+              "test": "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+              "exit_code": 0
+            },
+            {
+              "test": "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged",
+              "exit_code": 0
+            }
+          ]
+        }
+      ],
+      "new_faults_detected": 2,
+      "measure": {
+        "exit_code": 0,
+        "seconds": 50.52
+      },
+      "measurement_kept_source": true,
+      "baselines": [
+        {
+          "id": 1,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "libtest_duration_is_not_part_of_the_comparison",
+          "status": "measured",
+          "insn_count": 50605,
+          "stdout_sha256": "a8095791b3eac450a2dfb5d20dc74d5ff6f7d1b81438f8dc0adaaacc0318e8f6",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 670,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 2,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+          "status": "measured",
+          "insn_count": 4858798,
+          "stdout_sha256": "5b251558d8c0a7083270a8cf5c153b8994f25c97f30de69f3c18c9f730303008",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 662,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 3,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+          "status": "skipped_small",
+          "insn_count": 5482,
+          "stdout_sha256": "464b59294b9695e471e31a50cd28bd4f4b58b352dede6161630f2a1cceee2c0a",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 663,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 4,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "output_comparison_keeps_non_utf8_bytes_and_plain_text_timers",
+          "status": "skipped_small",
+          "insn_count": 5026,
+          "stdout_sha256": "c4ea8ad44ff573bdaee8b04bb1d2ae1fb211775a7160c9746e6e543e766ffa53",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 659,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 5,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+          "status": "skipped_small",
+          "insn_count": 4142,
+          "stdout_sha256": "8b01a6a241a8fc3a2aa51d211da841584ccb04e67c3f60c9bca698d09e955000",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 666,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 6,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "comparable_stdout_tests::crlf_line_ending_is_preserved",
+          "status": "skipped_small",
+          "insn_count": 3716,
+          "stdout_sha256": "7f89b5f7deebb7904e9db3709d6d098828b05f31e93cf0af58a70d9024e6febc",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 661,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 7,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "comparable_stdout_tests::line_without_newline_is_preserved",
+          "status": "skipped_small",
+          "insn_count": 3681,
+          "stdout_sha256": "c42e97219cb2b5d9ae0ac011afa50cdb5e7a5404991279f5d1bd68ea55735d67",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 663,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 8,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged",
+          "status": "skipped_small",
+          "insn_count": 2523,
+          "stdout_sha256": "a50775974d59e18ded0014f529162cd3c0d114c3a970eedb955d5a3701c4ad36",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 599,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 9,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "comparable_stdout_tests::empty_input_is_unchanged",
+          "status": "skipped_small",
+          "insn_count": 48,
+          "stdout_sha256": "cc26378d9f7da96b49c0c61e9c2d10fc092af642489531742653c2c7a8290f79",
+          "binary_sha256": "c66424ed8d50eccbdd6f915eb2b7a34fdd3fbb2dda61bcd6be036dad9ce9be44",
+          "wall_ms": 660,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        }
+      ],
+      "results_database": "/Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795727630905946000-72508/results.db",
+      "function_coverage": [
+        {
+          "file": "src/lib.rs",
+          "function": "comparable_stdout",
+          "workloads": [
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "libtest_duration_is_not_part_of_the_comparison",
+              "state": "ready",
+              "instructions": 50605,
+              "function_instructions": 176
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+              "state": "ready",
+              "instructions": 4858798,
+              "function_instructions": 8800
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+              "state": "insufficient_work",
+              "instructions": 5482,
+              "function_instructions": 114
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "output_comparison_keeps_non_utf8_bytes_and_plain_text_timers",
+              "state": "insufficient_work",
+              "instructions": 5026,
+              "function_instructions": 132
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+              "state": "insufficient_work",
+              "instructions": 4142,
+              "function_instructions": 70
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "comparable_stdout_tests::crlf_line_ending_is_preserved",
+              "state": "insufficient_work",
+              "instructions": 3716,
+              "function_instructions": 42
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "comparable_stdout_tests::line_without_newline_is_preserved",
+              "state": "insufficient_work",
+              "instructions": 3681,
+              "function_instructions": 42
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged",
+              "state": "insufficient_work",
+              "instructions": 2523,
+              "function_instructions": 32
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "comparable_stdout_tests::empty_input_is_unchanged",
+              "state": "insufficient_work",
+              "instructions": 48,
+              "function_instructions": 29
+            }
+          ]
+        }
+      ],
+      "generated_stable_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+          "state": "ready",
+          "instructions": 4858798,
+          "function_instructions": 8800
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::malformed_timer_is_left_unchanged",
+          "state": "insufficient_work",
+          "instructions": 5482,
+          "function_instructions": 114
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::binary_bytes_and_plain_text_timers_are_preserved",
+          "state": "insufficient_work",
+          "instructions": 4142,
+          "function_instructions": 70
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::crlf_line_ending_is_preserved",
+          "state": "insufficient_work",
+          "instructions": 3716,
+          "function_instructions": 42
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::line_without_newline_is_preserved",
+          "state": "insufficient_work",
+          "instructions": 3681,
+          "function_instructions": 42
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::marker_without_test_result_prefix_is_left_unchanged",
+          "state": "insufficient_work",
+          "instructions": 2523,
+          "function_instructions": 32
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::empty_input_is_unchanged",
+          "state": "insufficient_work",
+          "instructions": 48,
+          "function_instructions": 29
+        }
+      ],
+      "generated_ready_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+          "state": "ready",
+          "instructions": 4858798,
+          "function_instructions": 8800
+        }
+      ],
+      "generated_performance_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "comparable_stdout_tests::fixed_workload_comparison_is_stable",
+          "state": "ready",
+          "instructions": 4858798,
+          "function_instructions": 8800
+        }
+      ],
+      "target": "aarch64-unknown-linux-musl",
+      "measurement_profile": "ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=5ba07df05ea346ce2e6dab3128237a278d071df79ffb1b8fb3ca94561383805d",
+      "analyze": {
+        "exit_code": 0,
+        "seconds": 0.04
+      },
+      "analyzed_coverage": "ready",
+      "draft_binary_sha256": "24f2fec31a3643e8378efdbe094c935b7cf69119cde2e8db02050a2bd5f10d28",
+      "measure_binary_sha256": "5048a6c4b34a8c90b496ffbd4fa8368e262b3c02c64fe77d95db82ce26c44241",
+      "faults_validated": true,
+      "largest_existing_test_instructions": 50605,
+      "fixed_function_share": 0.0018111475307267353,
+      "fixed_function_meets_default_hot_share": false
+    },
+    "profile": {
+      "function": "parse_dump",
+      "source_sha256": "c70b56583ee1287c8eb43cb2f0e3a49d1c7b367609b686df9163f5c242ce3e4c",
+      "draft": {
+        "exit_code": 0,
+        "seconds": 165.43
+      },
+      "source_preserved": true,
+      "apply": {
+        "exit_code": 0,
+        "seconds": 0.01
+      },
+      "host_tests": {
+        "exit_code": 0,
+        "seconds": 1.39
+      },
+      "generated_tests": [
+        "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+        "parse_dump_workload_tests::parses_empty_input",
+        "parse_dump_workload_tests::parses_error_record_with_black_box",
+        "parse_dump_workload_tests::parses_large_values",
+        "parse_dump_workload_tests::parses_small_records_with_black_box",
+        "parse_dump_workload_tests::rejects_bad_pc",
+        "parse_dump_workload_tests::rejects_bad_total",
+        "parse_dump_workload_tests::rejects_bb_without_count",
+        "parse_dump_workload_tests::rejects_total_without_count",
+        "parse_dump_workload_tests::rejects_unknown_record"
+      ],
+      "fault_checks": [
+        {
+          "fault": "missing_total",
+          "existing_tests_passed": true,
+          "added_tests_detected_fault": true,
+          "reference_detected_fault": true,
+          "existing_tests": [
+            {
+              "test": "reads_error_record",
+              "exit_code": 0
+            },
+            {
+              "test": "reads_profile_records",
+              "exit_code": 0
+            }
+          ],
+          "added_tests": [
+            {
+              "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_empty_input",
+              "exit_code": 101
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_error_record_with_black_box",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_large_values",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_small_records_with_black_box",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bad_pc",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bad_total",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bb_without_count",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_total_without_count",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_unknown_record",
+              "exit_code": 0
+            }
+          ]
+        },
+        {
+          "fault": "zero_block",
+          "existing_tests_passed": true,
+          "added_tests_detected_fault": false,
+          "reference_detected_fault": true,
+          "existing_tests": [
+            {
+              "test": "reads_error_record",
+              "exit_code": 0
+            },
+            {
+              "test": "reads_profile_records",
+              "exit_code": 0
+            }
+          ],
+          "added_tests": [
+            {
+              "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_empty_input",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_error_record_with_black_box",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_large_values",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_small_records_with_black_box",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bad_pc",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bad_total",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bb_without_count",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_total_without_count",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_unknown_record",
+              "exit_code": 0
+            }
+          ]
+        },
+        {
+          "fault": "unknown_record",
+          "existing_tests_passed": true,
+          "added_tests_detected_fault": true,
+          "reference_detected_fault": true,
+          "existing_tests": [
+            {
+              "test": "reads_error_record",
+              "exit_code": 0
+            },
+            {
+              "test": "reads_profile_records",
+              "exit_code": 0
+            }
+          ],
+          "added_tests": [
+            {
+              "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_empty_input",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_error_record_with_black_box",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_large_values",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::parses_small_records_with_black_box",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bad_pc",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bad_total",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_bb_without_count",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_total_without_count",
+              "exit_code": 0
+            },
+            {
+              "test": "parse_dump_workload_tests::rejects_unknown_record",
+              "exit_code": 101
+            }
+          ]
+        }
+      ],
+      "new_faults_detected": 2,
+      "measure": {
+        "exit_code": 0,
+        "seconds": 69.09
+      },
+      "measurement_kept_source": true,
+      "baselines": [
+        {
+          "id": 1,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+          "status": "measured",
+          "insn_count": 215531,
+          "stdout_sha256": "36a61239a8875e9bc8e5c7fb8e7d8e5687e6ec06aca14d5fd1293cc60244b3db",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 650,
+          "reason": null,
+          "memory_json": null
+        },
+        {
+          "id": 2,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::parses_large_values",
+          "status": "skipped_small",
+          "insn_count": 5139,
+          "stdout_sha256": "e1a3da0c1b164cab931fa3567cae2f08b5e98d774936a946019ffd747463a8d9",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 643,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 3,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::parses_small_records_with_black_box",
+          "status": "skipped_small",
+          "insn_count": 4417,
+          "stdout_sha256": "5e25f51681fc90fd1259ca842671a56ccc1b4f3851166f86dda9e56912668648",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 648,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 4,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "reads_profile_records",
+          "status": "skipped_small",
+          "insn_count": 4524,
+          "stdout_sha256": "7d16ab05550ef29f111b2005230bad552af835e40253c4c5481ae7e81de31a80",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 644,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 5,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::parses_error_record_with_black_box",
+          "status": "skipped_small",
+          "insn_count": 3733,
+          "stdout_sha256": "6651d0376662ee64c3229f17955fc7bc1c4476c67e4f86daaec649eafaba671b",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 645,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 6,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::parses_empty_input",
+          "status": "skipped_small",
+          "insn_count": 2046,
+          "stdout_sha256": "42e6a9dade64c73543353c86dd91414838f4e7d72ccae6f2bacb494ff33cadb8",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 644,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 7,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::rejects_bad_total",
+          "status": "skipped_small",
+          "insn_count": 3721,
+          "stdout_sha256": "5e60264baa821f79ad79ce8c572706ef8a7fe1c0e5e296029feac18cbda4fb9d",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 647,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 8,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "reads_error_record",
+          "status": "skipped_small",
+          "insn_count": 3834,
+          "stdout_sha256": "e9d2b4c4423f85cc4b0aa653dc6ee80cb2b8b4d351532a448c6d8d445ee4a4a4",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 648,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 9,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::rejects_bad_pc",
+          "status": "skipped_small",
+          "insn_count": 4104,
+          "stdout_sha256": "3ac3fd5be66c738cebe632332a760441d669f850f3efb3a7b826080d1542453d",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 647,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 10,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::rejects_bb_without_count",
+          "status": "skipped_small",
+          "insn_count": 3673,
+          "stdout_sha256": "10f77f792e99601a3afdcd3767c726cf9d19c4b1d20900195f11a4c7751ef00f",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 648,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 11,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::rejects_total_without_count",
+          "status": "skipped_small",
+          "insn_count": 3502,
+          "stdout_sha256": "448b2658cf74fad4e8499d8cf1ce621854b412efd0c0ce02ebbc52d0aa564059",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 649,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        },
+        {
+          "id": 12,
+          "run_id": 1,
+          "harness": "unittests src/lib.rs",
+          "test_name": "parse_dump_workload_tests::rejects_unknown_record",
+          "status": "skipped_small",
+          "insn_count": 4060,
+          "stdout_sha256": "5bea801b3e905956defd3cfdcf5aa976d2f52609aea5adecb830941d62b3162a",
+          "binary_sha256": "8ae0ce7df7230bc3cda6e3ac4c01d7a0002c62192c04a3d083c5be38fda5711f",
+          "wall_ms": 647,
+          "reason": "instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.",
+          "memory_json": null
+        }
+      ],
+      "results_database": "/Users/sean/Library/Application Support/com.noctum.noctum/measurements/run-1795727681512764000-74867/results.db",
+      "function_coverage": [
+        {
+          "file": "src/lib.rs",
+          "function": "parse_dump",
+          "workloads": [
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+              "state": "ready",
+              "instructions": 215531,
+              "function_instructions": 6300
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::parses_large_values",
+              "state": "insufficient_work",
+              "instructions": 5139,
+              "function_instructions": 55
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::parses_small_records_with_black_box",
+              "state": "insufficient_work",
+              "instructions": 4417,
+              "function_instructions": 63
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "reads_profile_records",
+              "state": "insufficient_work",
+              "instructions": 4524,
+              "function_instructions": 63
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::parses_error_record_with_black_box",
+              "state": "insufficient_work",
+              "instructions": 3733,
+              "function_instructions": 57
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::parses_empty_input",
+              "state": "insufficient_work",
+              "instructions": 2046,
+              "function_instructions": 42
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::rejects_bad_total",
+              "state": "insufficient_work",
+              "instructions": 3721,
+              "function_instructions": 39
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "reads_error_record",
+              "state": "insufficient_work",
+              "instructions": 3834,
+              "function_instructions": 57
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::rejects_bad_pc",
+              "state": "insufficient_work",
+              "instructions": 4104,
+              "function_instructions": 42
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::rejects_bb_without_count",
+              "state": "insufficient_work",
+              "instructions": 3673,
+              "function_instructions": 42
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::rejects_total_without_count",
+              "state": "insufficient_work",
+              "instructions": 3502,
+              "function_instructions": 39
+            },
+            {
+              "harness": "unittests src/lib.rs",
+              "test": "parse_dump_workload_tests::rejects_unknown_record",
+              "state": "insufficient_work",
+              "instructions": 4060,
+              "function_instructions": 46
+            }
+          ]
+        }
+      ],
+      "generated_stable_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+          "state": "ready",
+          "instructions": 215531,
+          "function_instructions": 6300
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::parses_large_values",
+          "state": "insufficient_work",
+          "instructions": 5139,
+          "function_instructions": 55
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::parses_small_records_with_black_box",
+          "state": "insufficient_work",
+          "instructions": 4417,
+          "function_instructions": 63
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::parses_error_record_with_black_box",
+          "state": "insufficient_work",
+          "instructions": 3733,
+          "function_instructions": 57
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::parses_empty_input",
+          "state": "insufficient_work",
+          "instructions": 2046,
+          "function_instructions": 42
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::rejects_bad_total",
+          "state": "insufficient_work",
+          "instructions": 3721,
+          "function_instructions": 39
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::rejects_bad_pc",
+          "state": "insufficient_work",
+          "instructions": 4104,
+          "function_instructions": 42
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::rejects_bb_without_count",
+          "state": "insufficient_work",
+          "instructions": 3673,
+          "function_instructions": 42
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::rejects_total_without_count",
+          "state": "insufficient_work",
+          "instructions": 3502,
+          "function_instructions": 39
+        },
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::rejects_unknown_record",
+          "state": "insufficient_work",
+          "instructions": 4060,
+          "function_instructions": 46
+        }
+      ],
+      "generated_ready_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+          "state": "ready",
+          "instructions": 215531,
+          "function_instructions": 6300
+        }
+      ],
+      "generated_performance_workloads": [
+        {
+          "harness": "unittests src/lib.rs",
+          "test": "parse_dump_workload_tests::fixed_workload_parses_records_repeatedly",
+          "state": "ready",
+          "instructions": 215531,
+          "function_instructions": 6300
+        }
+      ],
+      "target": "aarch64-unknown-linux-musl",
+      "measurement_profile": "ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=5ba07df05ea346ce2e6dab3128237a278d071df79ffb1b8fb3ca94561383805d",
+      "analyze": {
+        "exit_code": 0,
+        "seconds": 0.04
+      },
+      "analyzed_coverage": "ready",
+      "draft_binary_sha256": "24f2fec31a3643e8378efdbe094c935b7cf69119cde2e8db02050a2bd5f10d28",
+      "measure_binary_sha256": "5048a6c4b34a8c90b496ffbd4fa8368e262b3c02c64fe77d95db82ce26c44241",
+      "faults_validated": true,
+      "largest_existing_test_instructions": 4524,
+      "fixed_function_share": 0.029230133948248745,
+      "fixed_function_meets_default_hot_share": true
+    }
+  },
+  "base_commit": "1a71682",
+  "completed_at": "2026-11-26T21:18:03.088856+00:00",
+  "host": {
+    "cpu": "Apple M4",
+    "memory_bytes": 17179869184,
+    "macos": "27.2.1"
+  },
+  "settings": {
+    "context_tokens": 16384,
+    "reasoning_effort": "low",
+    "reasoning_budget": 2048,
+    "response_tokens": 8192,
+    "temperature": 0.2,
+    "guest_memory_mb": 512,
+    "max_tests": 64,
+    "max_scan": 64
+  },
+  "measurement_binary_sha256": "5048a6c4b34a8c90b496ffbd4fa8368e262b3c02c64fe77d95db82ce26c44241",
+  "build_note": "The release integration test rebuilt the CLI between draft generation and measurement. The workload source was unchanged.",
+  "summary": {
+    "samples": 3,
+    "drafts_passed": 3,
+    "added_tests": 22,
+    "native_tests_passed": 27,
+    "guest_tests_passed": 27,
+    "guest_runs_per_test": 2,
+    "faults_checked": 8,
+    "new_faults_detected": 6,
+    "missed_faults": [
+      "utf8:four_byte_text",
+      "profile:zero_block"
+    ],
+    "fixed_workloads_ready": 3,
+    "fixtures_without_an_existing_test_above_cpu_floor": [
+      "utf8",
+      "profile"
+    ],
+    "source_preserved": true
+  },
+  "memory_integration": {
+    "passed": true,
+    "model": "fixed response; not Inkling",
+    "accepted_changes": 2,
+    "allocations": [
+      256,
+      192,
+      128
+    ],
+    "allocated_bytes": [
+      65536,
+      49152,
+      32768
+    ],
+    "coverage_records_checked": true,
+    "source_preservation_checked": true
+  },
+  "limits": [
+    "One model request per fixture. No general quality rate is established.",
+    "Faults check selected current behavior. They do not prove complete coverage.",
+    "Fixture functions were copied from production files. The full Noctum package was not optimized in these model runs.",
+    "Guest instructions do not measure native elapsed time.",
+    "The output comparison function needs sweep selection because its exclusive share is below one percent."
+  ],
+  "log_storage": "Final blank lines were removed from saved text logs. Source and patches were kept."
+}

@@ -82,6 +82,39 @@ fn stdout(output: &Output) -> String {
     String::from_utf8(output.stdout.clone()).unwrap()
 }
 
+#[test]
+fn auto_rejects_invalid_durations_before_setup() {
+    let fixture = Fixture::single();
+    for value in ["0h", "8", "18446744073709551615h"] {
+        let output = fixture.cli(&["auto", "--for", value]);
+        assert!(!output.status.success());
+        assert!(!fixture.config.database_path().exists());
+    }
+    let help = fixture.cli(&["auto", "--help"]);
+    assert!(help.status.success());
+    assert!(stdout(&help).contains("--for"));
+}
+
+#[test]
+fn auto_uses_the_shared_run_lock_before_model_setup() {
+    let fixture = Fixture::single();
+    let output = fixture.cli(&["init"]);
+    assert!(output.status.success(), "{output:?}");
+    let directory = fixture.config.data_dir().join("runtime");
+    fs::create_dir_all(&directory).unwrap();
+    let lease = fs::File::create(directory.join("pass.lock")).unwrap();
+    lease.try_lock().unwrap();
+    let before = fixture.git(&["status", "--porcelain"]);
+    let output = fixture.cli(&["auto", "--for", "8h"]);
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("already active"),
+        "{output:?}"
+    );
+    assert_eq!(fixture.git(&["status", "--porcelain"]), before);
+    assert!(!fixture.config.data_dir().join("campaigns").exists());
+}
+
 #[tokio::test]
 async fn init_finds_the_root_and_can_run_twice() {
     let fixture = Fixture::single();
@@ -475,4 +508,49 @@ async fn review_shows_committed_pending_and_missing_changes() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(fixture.git(&["status", "--porcelain"]), before);
     assert_eq!(fixture.git(&["rev-parse", "HEAD"]), sha);
+    let coverage = db
+        .insert_run(repo, &sha, Some("demo"), "ok", None)
+        .await
+        .unwrap();
+    let directory = fixture.config.data_dir().join("campaigns/auto-fixture");
+    fs::create_dir_all(&directory).unwrap();
+    let mut report = noctum::campaign::CampaignReport::new(
+        fixture.root.clone(),
+        base.clone(),
+        std::time::Duration::from_secs(7200),
+    );
+    report.passes.push(noctum::campaign::OptimizationPass {
+        run_id: run,
+        measurement_only: false,
+        status: "ok".into(),
+        error: None,
+        baselines: vec![],
+        trials: db.trials_for_run(run).await.unwrap(),
+        commits: vec![sha.clone()],
+    });
+    report.workloads.push(noctum::campaign::WorkloadAttempt {
+        file: "src/lib.rs".into(),
+        function: "value".into(),
+        status: "accepted".into(),
+        reason: None,
+        commit: Some(base.clone()),
+        run_id: Some(run),
+        tests: vec![],
+    });
+    report.save(&directory).unwrap();
+    noctum::campaign::register_run(&directory, coverage, true).unwrap();
+    let output = fixture.cli(&["review"]);
+    assert!(output.status.success(), "{output:?}");
+    let text = stdout(&output);
+    assert!(text.contains("Counts cover all campaign passes."), "{text}");
+    assert!(
+        text.contains("Accepted changes: 3\nAccepted workloads: 1"),
+        "{text}"
+    );
+    assert!(text.contains(&format!("Trial {accepted}:")), "{text}");
+    assert!(
+        !text.contains(&format!("cherry-pick {missing_sha}")),
+        "{text}"
+    );
+    assert_eq!(fixture.git(&["status", "--porcelain"]), before);
 }

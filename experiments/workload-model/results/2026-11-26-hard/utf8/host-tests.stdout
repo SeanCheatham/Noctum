@@ -1,0 +1,15 @@
+
+running 6 tests
+test tail_str_tests::tail_str_empty_input_and_zero_max ... ok
+test tail_keeps_the_end ... ok
+test tail_str_tests::tail_str_fixed_workload ... ok
+test tail_str_tests::tail_str_max_larger_than_len ... ok
+test tail_str_tests::tail_str_multibyte_suffix_is_valid_suffix ... ok
+test tail_str_tests::tail_str_large_input_suffix_limit ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

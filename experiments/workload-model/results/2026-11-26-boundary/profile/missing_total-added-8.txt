@@ -1,0 +1,17 @@
+
+running 1 test
+test parse_dump_tests::missing_total_defaults_to_zero ... FAILED
+
+failures:
+
+failures:
+    parse_dump_tests::missing_total_defaults_to_zero
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 16 filtered out; finished in 0.00s
+
+
+thread 'parse_dump_tests::missing_total_defaults_to_zero' (1348260) panicked at src/lib.rs:133:9:
+assertion `left == right` failed
+  left: 1
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

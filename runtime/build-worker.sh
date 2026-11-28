@@ -7,13 +7,15 @@ export CARGO_HOME=/usr/local/cargo
 export CARGO_TARGET_DIR=/cache/worker-target
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld
 export CC_aarch64_unknown_linux_musl=musl-gcc
+export NOCTUM_QEMU_SOURCE_DIR=/cache/qemu-source
 apt-get update
 apt-get install -y --no-install-recommends \
-    python3 python3-venv ninja-build pkg-config flex bison bc cpio \
+    python3 python3-venv ninja-build pkg-config flex bison bc cpio patch \
     libelf-dev libssl-dev libglib2.0-dev libpixman-1-dev libattr1-dev \
     musl-tools libfdt-dev
 rm -rf /var/lib/apt/lists/*
 rustup target add aarch64-unknown-linux-musl
+rustup component add clippy rust-analyzer rust-src
 mkdir -p /opt/noctum
 rm -rf /src
 mkdir -p /src

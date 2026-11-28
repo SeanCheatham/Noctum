@@ -105,10 +105,7 @@ pub fn decide_resources(
             reason: "missing memory measurement",
         };
     };
-    let within = |old: u64, new: u64, limit: f64| {
-        new <= old || (old > 0 && (new - old) as f64 / old as f64 <= limit)
-    };
-    if !within(
+    if !within_limit(
         input.baseline,
         input.candidate,
         config.max_cpu_increase_ratio,
@@ -117,11 +114,11 @@ pub fn decide_resources(
             reason: "instruction increase exceeds limit",
         };
     }
-    if !within(
+    if !within_limit(
         before.allocations,
         after.allocations,
         config.max_memory_increase_ratio,
-    ) || !within(
+    ) || !within_limit(
         before.allocated_bytes,
         after.allocated_bytes,
         config.max_memory_increase_ratio,
@@ -149,6 +146,10 @@ pub fn decide_resources(
         },
         delta: input.baseline.saturating_sub(input.candidate),
     }
+}
+
+pub(crate) fn within_limit(old: u64, new: u64, limit: f64) -> bool {
+    new <= old || (old > 0 && (new - old) as f64 / old as f64 <= limit)
 }
 
 #[cfg(test)]

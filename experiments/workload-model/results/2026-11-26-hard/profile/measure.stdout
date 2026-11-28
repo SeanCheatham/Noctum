@@ -1,0 +1,20 @@
+Repository: /private/tmp/noctum-workload-hard-20261126/profile/repo
+Run: 1 (ok)
+Target: aarch64-unknown-linux-musl
+Source: working files, including non-ignored new files
+Source commit: eb3c642f0ba608ff1bd0e07d26a3139c58537f32
+unittests src/lib.rs :: parse_dump_workload_tests::fixed_workload_parses_records_repeatedly: measured, 215531 instructions
+unittests src/lib.rs :: parse_dump_workload_tests::parses_large_values: skipped_small, 5139 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_workload_tests::parses_small_records_with_black_box: skipped_small, 4417 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: reads_profile_records: skipped_small, 4524 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_workload_tests::parses_error_record_with_black_box: skipped_small, 3733 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_workload_tests::parses_empty_input: skipped_small, 2046 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_workload_tests::rejects_bad_total: skipped_small, 3721 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: reads_error_record: skipped_small, 3834 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_workload_tests::rejects_bad_pc: skipped_small, 4104 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_workload_tests::rejects_bb_without_count: skipped_small, 3673 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_workload_tests::rejects_total_without_count: skipped_small, 3502 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+unittests src/lib.rs :: parse_dump_workload_tests::rejects_unknown_record: skipped_small, 4060 instructions (instruction count is below the optimization floor. The count is repeatable. Use a larger fixed workload if optimization is necessary.)
+Counter profile: ram-insn-v2;cpu=cortex-a72;memory=512;bundle=3abc8c96b4d80e15ab0a1860deea8b4176b22c999939dc3c81f45cce357134c4;allocator=none;search-v1=5ba07df05ea346ce2e6dab3128237a278d071df79ffb1b8fb3ca94561383805d
+Accepted changes: 0
+Model trials: 0

@@ -53,6 +53,7 @@ pub fn files() -> BTreeMap<String, Vec<u8>> {
         "crates/noctum-fence/src/lib.rs",
         "qemu/build-bundle.sh",
         "qemu/kernel-arm64.fragment",
+        "qemu/patches/kernel-deterministic.patch",
         "qemu/busybox.fragment",
         "qemu/plugin/noctum_profile.c",
         "qemu/runner/runner.c",
@@ -103,6 +104,7 @@ mod tests {
             "grammar/patch_schema.json",
             "static/favicon.ico",
             "qemu/build-bundle.sh",
+            "qemu/patches/kernel-deterministic.patch",
         ] {
             assert!(
                 files.get(name).is_some_and(|bytes| !bytes.is_empty()),

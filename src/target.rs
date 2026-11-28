@@ -35,13 +35,7 @@ impl GuestTarget {
     }
     pub fn console(self) -> &'static str {
         match self {
-            Self::Aarch64 => "console=ttyAMA0,115200 nokaslr panic=1 loglevel=3",
-        }
-    }
-    pub fn icount(self) -> &'static str {
-        match self {
-            // QEMU 9.2 needs clock progress during ARM64 idle instructions.
-            Self::Aarch64 => "shift=0,sleep=on",
+            Self::Aarch64 => "console=ttyAMA0,115200 nokaslr random.trust_cpu=off random.trust_bootloader=on randomize_kstack_offset=off panic=1 loglevel=3",
         }
     }
 }
