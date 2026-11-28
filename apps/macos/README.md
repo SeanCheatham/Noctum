@@ -27,9 +27,41 @@ configuration. The menu beside this control can run all enabled repositories.
 daemon available for later campaigns. The app updates its data every three
 seconds. It shows the latest run for each repository.
 
+The Campaigns view shows result status, workload counts, and the result update
+time. Expand **Run details** to read commit hashes and measurement settings.
+Use **Review candidates** to open the Review view. Press Command-R to refresh.
+If a report update fails, the app keeps the last results and shows a warning.
+
+During a daemon campaign, the Campaigns view shows the phase, current operation,
+requested repositories, and elapsed time. It also shows completed trials for
+the selected repository's report. Campaigns have no fixed trial total. The app
+does not show a completion percentage. After **Stop campaign**, the control
+shows **Stopping…** until the daemon finishes cleanup.
+
 The Review view shows trial diffs, test checks, measured counts, and saved
 commit hashes. Changes can depend on earlier commits on `noctum/perf`. Apply
 them in commit order. The app does not apply changes.
+
+Search candidates by function, file path, harness, or workload. Search words
+must all match. Use the workload and result filters to reduce the list. Sort
+by instruction share, function name, or trial count. The Accepted filter shows
+candidates with at least one accepted trial. Other trials shows candidates with
+trials but no accepted trial. Use **Copy diff** or **Copy commit** to copy saved
+evidence.
+
+Use **Previous function** and **Next function** to move through the filtered
+candidate list. **Open in Code** opens the candidate's saved measured source.
+The selected measurement stays available when newer heat data exists. If no
+saved source exists, the app shows working source when available. Use
+**Back to Review** to return to the candidate.
+
+Expand **Saved commit order** to read workload and change commits in order.
+Each saved trial commit also shows its position in that order. Earlier commits
+can be necessary for later changes. **Copy commit order** copies the hashes.
+Pending commits are not listed. The app does not apply commits.
+
+Build and restart the daemon from this source version to get elapsed time,
+stop state, and saved commit order. Older daemons still permit result review.
 
 The Code view has a repository file tree and a read-only source editor.
 Select a file to read its current working source. Use the file filter to find

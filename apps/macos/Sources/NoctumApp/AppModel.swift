@@ -14,12 +14,16 @@ final class AppModel {
     var sourceError: String?
     var connectionError: String?
     var actionError: String?
+    var reportError: String?
+    var lastUpdated: Date?
+    var reportUpdated: Date?
     var notice: String?
     var loading = false
     var sending = false
     var files: [String] = []
     var heatCandidates: [Candidate] = []
     var filePath: String?
+    var codeTarget: Candidate?
     var file: RepositoryFile?
     var fileError: String?
     var treeError: String?
@@ -30,6 +34,14 @@ final class AppModel {
     var candidate: Candidate? { report?.candidates.first { $0.id == candidateID } }
     var trials: [Trial] { report?.trials.filter { $0.candidateId == candidateID } ?? [] }
     var active: Bool { status?.campaignActive == true }
+    var fileCandidates: [Candidate] {
+        var candidates = heatCandidates.filter { $0.file == filePath }
+        if let target = codeTarget, target.file == filePath,
+           !candidates.contains(where: { $0.id == target.id }) { candidates.insert(target, at: 0) }
+        return candidates
+    }
+    var stopping: Bool { active && (status?.activity?.stopRequested ?? stopRequested) }
+    private var stopRequested = false
 
     func refresh() async {
         guard !loading else { return }
@@ -44,7 +56,9 @@ final class AppModel {
             let (newStatus, newRepositories) = try await (status, repositories)
             guard self.address == address else { return }
             self.status = newStatus
+            if !newStatus.campaignActive { stopRequested = false }
             self.repositories = newRepositories
+            lastUpdated = Date()
             connectionError = nil
             if !newRepositories.contains(where: { $0.id == repositoryID }) {
                 repositoryID = newRepositories.first?.id
@@ -71,19 +85,19 @@ final class AppModel {
             guard requestGeneration == generation, repositoryID == id, self.address == address else { return }
             let previousRun = self.report?.run?.id
             self.report = report
+            reportError = nil
+            reportUpdated = Date()
             if candidateID != nil && !report.candidates.contains(where: { $0.id == candidateID })
-                && !heatCandidates.contains(where: { $0.id == candidateID }) {
+                && !heatCandidates.contains(where: { $0.id == candidateID }) && codeTarget?.id != candidateID {
                 candidateID = nil
             }
             if previousRun != report.run?.id && candidateID == nil {
                 candidateID = report.candidates.first?.id
             }
         } catch {
-            guard requestGeneration == generation, repositoryID == id, !Task.isCancelled else { return }
-            report = nil
-            source = nil
-            candidateID = nil
-            actionError = error.localizedDescription
+            guard requestGeneration == generation, repositoryID == id, self.address == address,
+                  !Task.isCancelled else { return }
+            reportError = error.localizedDescription
         }
     }
 
@@ -119,7 +133,7 @@ final class AppModel {
             files = paths
             heatCandidates = heat
             treeError = nil
-            if !paths.contains(filePath ?? "") {
+            if !paths.contains(filePath ?? "") && (codeTarget == nil || codeTarget?.file != filePath) {
                 filePath = candidate.flatMap { paths.contains($0.file) ? $0.file : nil }
                     ?? paths.first { $0 == "src/lib.rs" }
                     ?? paths.first { $0.hasSuffix(".rs") }
@@ -136,7 +150,8 @@ final class AppModel {
         fileError = nil
         guard let id = repositoryID, let path = filePath else { return }
         let address = address
-        if heatCandidates.first(where: { $0.id == candidateID })?.file != path {
+        let selected = fileCandidates.first { $0.id == candidateID }
+        if selected?.file != path {
             candidateID = heatCandidates.first { $0.file == path }?.id
         }
         do {
@@ -157,9 +172,18 @@ final class AppModel {
         files = []
         heatCandidates = []
         filePath = nil
+        codeTarget = nil
         file = nil
         fileError = nil
         treeError = nil
+    }
+
+    func openInCode(_ candidate: Candidate) {
+        codeTarget = candidate
+        filePath = candidate.file
+        candidateID = candidate.id
+        file = nil
+        fileError = nil
     }
 
     func run(all: Bool) async {
@@ -183,6 +207,7 @@ final class AppModel {
         defer { sending = false }
         do {
             try await NoctumAPI(address: address).post("api/stop")
+            stopRequested = true
             notice = "Stop requested. Wait for cleanup."
             actionError = nil
             await refresh()
@@ -192,6 +217,10 @@ final class AppModel {
     func connect() async {
         clearFiles()
         report = nil
+        reportError = nil
+        reportUpdated = nil
+        lastUpdated = nil
+        stopRequested = false
         source = nil
         candidateID = nil
         UserDefaults.standard.set(address, forKey: "daemonAddress")

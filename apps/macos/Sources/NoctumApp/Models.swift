@@ -13,6 +13,14 @@ struct DaemonStatus: Decodable, Sendable {
     let detail: String?
     let model: String
     let qemu: String
+    var activity: DaemonActivity? = nil
+}
+
+struct DaemonActivity: Decodable, Sendable {
+    let startedAt: String
+    let elapsedSeconds: Double
+    let stopRequested: Bool
+    let repositoryPath: String?
 }
 
 struct Campaign: Decodable, Identifiable, Sendable {
@@ -86,6 +94,11 @@ struct CampaignReport: Decodable, Sendable {
     let candidates: [Candidate]
     let trials: [Trial]
     let commits: [String: String]
+    var commitOrder: [String]? = nil
+
+    var completedTrials: Int {
+        trials.filter { !["pending", "running", "incomplete"].contains($0.status) }.count
+    }
 }
 
 struct SourceSnapshot: Decodable, Sendable {

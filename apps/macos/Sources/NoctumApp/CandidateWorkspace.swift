@@ -3,16 +3,15 @@ import SwiftUI
 
 struct CandidateWorkspace: View {
     @Bindable var model: AppModel
-    @State private var workload = ""
+    var openCode: (Candidate) -> Void = { _ in }
+    @State private var query = CandidateQuery()
 
     private var workloads: [String] {
         Array(Set(model.report?.candidates.map { "\($0.harness) :: \($0.testName)" } ?? [])).sorted()
     }
 
     private var candidates: [Candidate] {
-        (model.report?.candidates ?? []).filter {
-            workload.isEmpty || "\($0.harness) :: \($0.testName)" == workload
-        }
+        query.apply(to: model.report?.candidates ?? [], trials: model.report?.trials ?? [])
     }
 
     var body: some View {
@@ -23,11 +22,25 @@ struct CandidateWorkspace: View {
             HSplitView {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Candidates").font(.headline)
-                        Picker("Workload", selection: $workload) {
+                        HStack {
+                            Text("Candidates").font(.headline)
+                            Spacer()
+                            Text("\(candidates.count) of \(model.report?.candidates.count ?? 0)")
+                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                        }
+                        TextField("Search functions or paths", text: $query.search)
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("Search candidates")
+                        Picker("Workload", selection: $query.workload) {
                             Text("All workloads").tag("")
                             ForEach(workloads, id: \.self) { Text($0).tag($0) }
-                        }.labelsHidden()
+                        }
+                        Picker("Result", selection: $query.result) {
+                            ForEach(CandidateResult.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        Picker("Sort by", selection: $query.order) {
+                            ForEach(CandidateOrder.allCases) { Text($0.rawValue).tag($0) }
+                        }
                     }.padding(16)
                     List(selection: $model.candidateID) {
                         ForEach(candidates) { candidate in
@@ -35,26 +48,49 @@ struct CandidateWorkspace: View {
                                 Text(candidate.symbol).font(.system(.body, design: .monospaced).weight(.medium))
                                 Text(candidate.file).font(.caption).foregroundStyle(.secondary)
                                 HStack {
-                                    Text(candidate.share, format: .percent.precision(.fractionLength(1)))
+                                    Text("\(candidate.share.formatted(.percent.precision(.fractionLength(1)))) of workload")
                                     Spacer()
-                                    Text(outcome(candidate.id)).foregroundStyle(.secondary)
                                 }.font(.caption)
+                                StatusBadge(status: outcome(candidate.id))
                                 GeometryReader { geometry in
                                     RoundedRectangle(cornerRadius: 2).fill(.orange.opacity(0.6))
                                         .frame(width: geometry.size.width * min(max(candidate.share, 0), 1))
                                 }.frame(height: 3)
+                                    .background(.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 2))
+                                    .accessibilityHidden(true)
                             }.padding(.vertical, 6).tag(candidate.id)
                         }
+                    }
+                    if candidates.isEmpty {
+                        VStack(spacing: 10) {
+                            Text("No matching candidates").font(.callout)
+                            Button("Clear filters") { query = CandidateQuery() }
+                        }.frame(maxWidth: .infinity).padding(16)
                     }
                 }.frame(minWidth: 240, idealWidth: 290, maxWidth: 400)
                 if let candidate = model.candidate {
                     VStack(alignment: .leading, spacing: 0) {
                         VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Button("Previous function", systemImage: "chevron.up") { moveSelection(-1) }
+                                    .disabled(candidates.first?.id == candidate.id || !candidates.contains { $0.id == candidate.id })
+                                Button("Next function", systemImage: "chevron.down") { moveSelection(1) }
+                                    .disabled(candidates.last?.id == candidate.id || !candidates.contains { $0.id == candidate.id })
+                                Spacer()
+                                Button("Open in Code", systemImage: "curlybraces") { openCode(candidate) }
+                                    .help("Open saved measured source for this candidate.")
+                            }.controlSize(.small)
                             Text(candidate.symbol).font(.title2.bold()).textSelection(.enabled)
                             Text("\(candidate.file):\(candidate.lineStart)–\(candidate.lineEnd)")
                                 .font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
                             Text("\(candidate.harness) :: \(candidate.testName)")
                                 .font(.caption).textSelection(.enabled)
+                            HStack(spacing: 16) {
+                                Label("\(candidate.exclusiveCount.formatted()) instructions", systemImage: "flame")
+                                Text("\(candidate.share.formatted(.percent.precision(.fractionLength(1)))) of workload")
+                                Spacer()
+                                Text("\(model.trials.count) trials")
+                            }.font(.caption).foregroundStyle(.secondary).monospacedDigit()
                         }.padding(20)
                         Divider()
                         TrialPanel(model: model)
@@ -64,17 +100,25 @@ struct CandidateWorkspace: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .onChange(of: workload) {
+            .onChange(of: candidates.map(\.id), initial: true) {
                 if !candidates.contains(where: { $0.id == model.candidateID }) {
                     model.candidateID = candidates.first?.id
                 }
             }
-            .onChange(of: model.report?.run?.id) { workload = "" }
+            .onChange(of: workloads, initial: true) {
+                if !workloads.contains(query.workload) { query.workload = "" }
+            }
         }
     }
 
+    private func moveSelection(_ offset: Int) {
+        guard let index = candidates.firstIndex(where: { $0.id == model.candidateID }),
+              candidates.indices.contains(index + offset) else { return }
+        model.candidateID = candidates[index + offset].id
+    }
+
     private func outcome(_ id: Int64) -> String {
-        model.report?.trials.last { $0.candidateId == id }?.status ?? "Not tried"
+        CandidateQuery.outcome(for: id, trials: model.report?.trials ?? [])
     }
 }
 
@@ -83,6 +127,9 @@ struct TrialPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
+                if let report = model.report, let order = report.commitOrder, !order.isEmpty {
+                    CommitOrderPanel(report: report)
+                }
                 if model.trials.isEmpty {
                     ContentUnavailableView("No trial result", systemImage: "clock",
                                            description: Text("This candidate has not completed a trial."))
@@ -90,9 +137,7 @@ struct TrialPanel: View {
                 ForEach(model.trials) { trial in
                     VStack(alignment: .leading, spacing: 14) {
                         HStack {
-                            Label(trial.status.capitalized,
-                                  systemImage: trial.status == "accepted" ? "checkmark.circle.fill" : "info.circle")
-                                .font(.headline).foregroundStyle(trial.status == "accepted" ? .green : .secondary)
+                            StatusBadge(status: trial.status)
                             Spacer()
                             Text("Trial \(trial.id)").font(.caption).foregroundStyle(.secondary)
                         }
@@ -122,14 +167,25 @@ struct TrialPanel: View {
                         Label(trial.stdoutMatched ? "Output check passed" : "Output check not passed",
                               systemImage: trial.stdoutMatched ? "checkmark.circle" : "minus.circle")
                         if let sha = model.report?.commits[String(trial.id)] {
-                            LabeledContent("Commit", value: sha).textSelection(.enabled)
+                            if let order = model.report?.commitOrder, let index = order.firstIndex(of: sha) {
+                                Label("Commit \(index + 1) of \(order.count) in saved order", systemImage: "list.number")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            HStack {
+                                LabeledContent("Commit", value: sha).textSelection(.enabled)
+                                copyButton("Copy commit", value: sha)
+                            }
                             Text("Changes can depend on earlier commits on noctum/perf. Apply them in commit order.")
                                 .font(.caption).foregroundStyle(.secondary)
                         } else if trial.status == "accepted" {
                             Text("Commit pending or unavailable.").font(.caption)
                         }
                         if let diff = trial.unifiedDiff, !diff.isEmpty {
-                            Text("Proposed change").font(.headline)
+                            HStack {
+                                Text("Proposed change").font(.headline)
+                                Spacer()
+                                copyButton("Copy diff", value: diff)
+                            }
                             DiffView(diff: diff)
                         } else { Text("No saved diff.").foregroundStyle(.secondary) }
                         if let output = trial.toolOutput, !output.isEmpty {
@@ -152,12 +208,55 @@ struct TrialPanel: View {
         }
     }
 
+    private func copyButton(_ title: String, value: String) -> some View {
+        Button(title, systemImage: "doc.on.doc") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(value, forType: .string)
+        }.help(title)
+    }
+
     private func memory(_ json: String?) -> String {
         guard let data = json?.data(using: .utf8),
               let values = try? JSONDecoder().decode([String: UInt64].self, from: data),
               let allocations = values["allocations"], let bytes = values["allocated_bytes"]
         else { return "Not measured" }
         return "\(allocations.formatted()) requests · \(bytes.formatted()) requested bytes"
+    }
+}
+
+struct CommitOrderPanel: View {
+    let report: CampaignReport
+    @State var expanded = false
+
+    var body: some View {
+        GroupBox {
+            DisclosureGroup("Saved commit order · \(report.commitOrder?.count ?? 0)", isExpanded: $expanded) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Changes can depend on earlier commits. Review workload commits and apply changes in this order.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    LabeledContent("Base", value: report.campaign?.baseCommit ?? report.run?.gitSha ?? "Unknown")
+                        .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    ForEach(Array((report.commitOrder ?? []).enumerated()), id: \.offset) { index, sha in
+                        HStack(alignment: .top, spacing: 10) {
+                            Text("\(index + 1)").monospacedDigit().foregroundStyle(.secondary).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(sha).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                                if let trial = report.trials.first(where: { report.commits[String($0.id)] == sha }) {
+                                    Text("Change · trial \(trial.id)").font(.caption).foregroundStyle(.secondary)
+                                } else {
+                                    Text("Workload commit").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    Button("Copy commit order", systemImage: "doc.on.doc") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString((report.commitOrder ?? []).joined(separator: "\n"), forType: .string)
+                    }
+                    Text("Pending commits are not listed.").font(.caption).foregroundStyle(.secondary)
+                }.padding(.top, 10).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
     }
 }
 

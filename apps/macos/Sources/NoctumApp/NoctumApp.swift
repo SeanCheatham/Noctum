@@ -59,10 +59,20 @@ struct WorkspaceView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(model.status?.phase.capitalized ?? "Disconnected",
-                          systemImage: model.active ? "circle.dotted.circle" : "circle")
+                    HStack {
+                        Circle().fill(model.status == nil ? Color.orange : Color.green).frame(width: 7, height: 7)
+                        Text(model.stopping ? "Stopping" : model.status?.phase.replacingOccurrences(of: "_", with: " ").capitalized
+                             ?? (model.loading ? "Connecting" : "Disconnected"))
+                        Spacer()
+                        if model.loading { ProgressView().controlSize(.mini) }
+                    }
                     Text(model.status?.detail ?? "Local measurement and review")
                         .font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                    if model.status != nil, let updated = model.lastUpdated {
+                        Text("Connected · \(updated.formatted(date: .omitted, time: .standard))")
+                            .font(.caption2).foregroundStyle(.secondary)
+                            .help("The app checks for updates every three seconds.")
+                    }
                     SettingsLink { Label("Connection", systemImage: "network") }
                         .buttonStyle(.plain).font(.caption)
                 }.padding(16)
@@ -80,11 +90,28 @@ struct WorkspaceView: View {
                         Button("Try again") { Task { await model.refresh() } }
                         SettingsLink { Text("Connection settings") }
                     }
+                } else if model.status == nil && model.loading {
+                    ProgressView("Connect to Noctum").frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if model.repository == nil {
                     ContentUnavailableView("Add a repository", systemImage: "folder.badge.plus",
                                            description: Text("Run noctum init in a Rust repository. Then refresh this view."))
                 } else {
-                    if let error = model.actionError { banner(error, color: .red) }
+                    if let error = model.actionError {
+                        HStack {
+                            Label(error, systemImage: "exclamationmark.circle")
+                            Spacer()
+                            Button("Dismiss", systemImage: "xmark") { model.actionError = nil }.labelStyle(.iconOnly)
+                        }.padding(10).foregroundStyle(.red).background(.red.opacity(0.08))
+                    }
+                    if let error = model.reportError {
+                        VStack(alignment: .leading, spacing: 4) {
+                            banner("Cannot update results. \(error)", color: .orange)
+                            if let updated = model.reportUpdated {
+                                Text("Results from \(updated.formatted(date: .abbreviated, time: .standard)).")
+                                    .font(.caption).foregroundStyle(.secondary).padding(.horizontal, 10)
+                            }
+                        }
+                    }
                     if let notice = model.notice {
                         HStack {
                             Text(notice)
@@ -93,9 +120,13 @@ struct WorkspaceView: View {
                         }.padding(10).background(.blue.opacity(0.08))
                     }
                     switch workspace {
-                    case .campaigns: CampaignView(model: model)
-                    case .review: CandidateWorkspace(model: model)
-                    case .code: CodeWorkspace(model: model)
+                    case .campaigns: CampaignView(model: model) { workspace = .review }
+                    case .review:
+                        CandidateWorkspace(model: model) { candidate in
+                            model.openInCode(candidate)
+                            workspace = .code
+                        }.id(model.repositoryID)
+                    case .code: CodeWorkspace(model: model) { workspace = .review }
                     }
                 }
             }
@@ -108,6 +139,8 @@ struct WorkspaceView: View {
                             if workspace == .code { await model.loadFiles(); await model.loadFile() }
                         }
                     }
+                        .keyboardShortcut("r", modifiers: .command)
+                        .help("Refresh results (⌘R)")
                         .disabled(model.loading)
                     Button("Run repository", systemImage: "play.fill") { Task { await model.run(all: false) } }
                         .disabled(model.active || model.sending || model.status == nil || model.repository?.enabled != true)
@@ -115,8 +148,8 @@ struct WorkspaceView: View {
                         Button("Run all enabled repositories") { Task { await model.run(all: true) } }
                     } label: { Image(systemName: "ellipsis.circle") }
                         .disabled(model.active || model.sending || model.status == nil || !model.repositories.contains { $0.enabled })
-                    Button("Stop campaign", systemImage: "stop.fill") { Task { await model.stop() } }
-                        .disabled(!model.active || model.sending)
+                    Button(model.stopping ? "Stopping…" : "Stop campaign", systemImage: "stop.fill") { Task { await model.stop() } }
+                        .disabled(!model.active || model.sending || model.stopping)
                 }
             }
         }
@@ -129,6 +162,8 @@ struct WorkspaceView: View {
         .task(id: model.repositoryID) {
             model.clearFiles()
             model.report = nil
+            model.reportError = nil
+            model.reportUpdated = nil
             model.candidateID = nil
             model.source = nil
             await model.loadReport()
@@ -152,89 +187,5 @@ struct ConnectionSettings: View {
             Button("Connect") { Task { await model.connect() } }.disabled(model.loading)
             if let error = model.connectionError { Text(error).foregroundStyle(.red).font(.caption) }
         }.padding(24).frame(width: 460)
-    }
-}
-
-struct CampaignView: View {
-    let model: AppModel
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Campaigns").font(.largeTitle.bold())
-                    Text("Run measured searches. Review the evidence for each change.").foregroundStyle(.secondary)
-                }
-                HStack(alignment: .top, spacing: 16) {
-                    metric("Daemon", value: model.status?.phase.capitalized ?? "Unknown")
-                    metric("Model", value: model.status?.model ?? "Unknown")
-                    metric("Worker", value: model.status?.qemu ?? "Unknown")
-                }
-                if let report = model.report, let run = report.run {
-                    GroupBox(report.campaign == nil ? "Latest run · \(run.id)" : "Latest campaign") {
-                        VStack(alignment: .leading, spacing: 10) {
-                            if let campaign = report.campaign {
-                                LabeledContent("Campaign result", value: campaign.status)
-                                LabeledContent("Campaign started", value: campaign.startedAt)
-                                LabeledContent("Campaign base", value: campaign.baseCommit)
-                                LabeledContent("Latest pass", value: "\(run.id)")
-                            }
-                            LabeledContent("Pass result", value: run.status)
-                            LabeledContent("Pass started", value: run.startedAt)
-                            LabeledContent("Pass finished", value: run.finishedAt ?? "Active")
-                            LabeledContent("Base commit", value: run.gitSha)
-                            LabeledContent("Target", value: run.target)
-                            LabeledContent("Counter profile", value: run.measurementProfile.isEmpty ? "legacy-tb-v1" : run.measurementProfile)
-                            if let error = run.error { Text(error).foregroundStyle(.red) }
-                        }.padding(8).textSelection(.enabled)
-                    }
-                    HStack(spacing: 16) {
-                        metric("Candidates", value: "\(report.candidates.count)")
-                        metric("Accepted changes", value: "\(report.trials.filter { $0.status == "accepted" }.count)")
-                        if let campaign = report.campaign {
-                            metric("Accepted workloads", value: "\(campaign.summary.acceptedWorkloads)")
-                        }
-                        metric("Other trials", value: "\(report.trials.filter { $0.status != "accepted" }.count)")
-                    }
-                    Text(report.campaign == nil ? "Counts cover the latest run." : "Counts cover all campaign passes.").font(.caption).foregroundStyle(.secondary)
-                    GroupBox("Latest baseline workloads") {
-                        if report.baselines.isEmpty {
-                            Text("No baseline results.").foregroundStyle(.secondary).padding()
-                        } else {
-                            VStack(spacing: 0) {
-                                ForEach(report.baselines) { baseline in
-                                    HStack(alignment: .top) {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(baseline.testName).font(.system(.body, design: .monospaced))
-                                            Text(baseline.harness).font(.caption).foregroundStyle(.secondary)
-                                            if let reason = baseline.reason { Text(reason).font(.caption) }
-                                        }
-                                        Spacer()
-                                        VStack(alignment: .trailing, spacing: 4) {
-                                            Text(baseline.status)
-                                            Text(baseline.insnCount.map { "\($0.formatted()) instructions" } ?? "Not measured")
-                                                .font(.caption).foregroundStyle(.secondary)
-                                        }
-                                    }.padding(10)
-                                    Divider()
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    ContentUnavailableView("No campaign results", systemImage: "moon.stars",
-                                           description: Text("Start a run for this repository. The run uses committed source and the current configuration."))
-                }
-                Text("Instruction counts describe the Linux guest workload. They do not establish macOS execution time.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }.padding(28).frame(maxWidth: 1100, alignment: .leading)
-        }
-    }
-
-    private func metric(_ name: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(name).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.title2.weight(.semibold))
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
     }
 }

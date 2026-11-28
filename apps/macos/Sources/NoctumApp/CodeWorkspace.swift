@@ -3,6 +3,7 @@ import SwiftUI
 
 struct CodeWorkspace: View {
     @Bindable var model: AppModel
+    var openReview: () -> Void = {}
     @State private var filter = ""
     @State private var measured = false
 
@@ -11,7 +12,7 @@ struct CodeWorkspace: View {
     }
 
     private var candidates: [Candidate] {
-        model.heatCandidates.filter { $0.file == model.filePath }
+        model.fileCandidates
     }
 
     private var heat: FileHeat {
@@ -80,6 +81,9 @@ struct CodeWorkspace: View {
                             Label(path, systemImage: "doc.text").font(.system(.body, design: .monospaced))
                                 .textSelection(.enabled)
                             Spacer()
+                            if model.codeTarget?.id == candidate?.id, candidate != nil {
+                                Button("Back to Review", systemImage: "arrow.uturn.backward") { openReview() }
+                            }
                             Text("Read-only").font(.caption).foregroundStyle(.secondary)
                             Button("Copy source", systemImage: "doc.on.doc") {
                                 NSPasteboard.general.clearContents()
@@ -146,7 +150,11 @@ struct CodeWorkspace: View {
             }.frame(minWidth: 450, maxWidth: .infinity, maxHeight: .infinity)
         }
         .task(id: model.repositoryID) { filter = ""; await model.loadFiles() }
-        .task(id: model.filePath) { measured = false; await model.loadFile() }
+        .task(id: model.filePath) {
+            measured = model.codeTarget != nil && model.codeTarget?.file == model.filePath
+            await model.loadFile()
+        }
+        .onChange(of: model.candidateID) { measured = model.codeTarget?.id == model.candidateID }
         .onChange(of: model.report?.candidates.map(\.id)) {
             Task { await model.loadFiles() }
         }

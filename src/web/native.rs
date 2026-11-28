@@ -49,6 +49,7 @@ pub struct RunBody {
     candidates: Vec<Candidate>,
     trials: Vec<Trial>,
     commits: BTreeMap<i64, String>,
+    commit_order: Vec<String>,
 }
 
 pub async fn repository_run(
@@ -68,6 +69,7 @@ pub async fn repository_run(
         candidates: vec![],
         trials: vec![],
         commits: BTreeMap::new(),
+        commit_order: vec![],
     };
     if let Some(run) = &body.run {
         body.baselines = state.db.baselines_for_run(run.id).await?;
@@ -84,6 +86,9 @@ pub async fn repository_run(
                 .extend(state.db.candidates_for_run(id).await?);
         }
         body.trials = scope.trials;
+        if let Some(report) = &scope.campaign {
+            body.commit_order = report.accepted_commits();
+        }
         body.campaign = scope.campaign.map(|report| CampaignOverview {
             summary: report.summary(),
             status: report.status,
@@ -94,6 +99,14 @@ pub async fn repository_run(
             if let Some(sha) = state.db.commit_for_trial(trial.id).await? {
                 body.commits.insert(trial.id, sha);
             }
+        }
+        if body.campaign.is_none() {
+            let mut trials: Vec<_> = body.trials.iter().collect();
+            trials.sort_by_key(|trial| trial.id);
+            body.commit_order = trials
+                .into_iter()
+                .filter_map(|trial| body.commits.get(&trial.id).cloned())
+                .collect();
         }
     }
     Ok(Json(body))
@@ -427,6 +440,7 @@ mod tests {
         assert_eq!(response.status(), StatusCode::OK);
         let empty: serde_json::Value = response.json().await.unwrap();
         assert!(empty["run"].is_null());
+        assert_eq!(empty["commit_order"], serde_json::json!([]));
         assert_eq!(
             get("/api/repositories/999/run".into())
                 .send()
@@ -435,6 +449,7 @@ mod tests {
                 .status(),
             StatusCode::NOT_FOUND
         );
+        let workload_run = db.insert_run(repo, "base", None, "ok", None).await.unwrap();
         let run = db.insert_run(repo, "base", None, "ok", None).await.unwrap();
         let candidate = db
             .insert_candidate(
@@ -486,6 +501,7 @@ mod tests {
         assert_eq!(report["candidates"][0]["exclusive_count"], 700);
         assert_eq!(report["trials"][0]["candidate_id"], candidate);
         assert_eq!(report["commits"][trial.to_string()], "commit-sha");
+        assert_eq!(report["commit_order"], serde_json::json!(["commit-sha"]));
         let snapshot: serde_json::Value = get(format!("/api/candidates/{candidate}/source"))
             .send()
             .await
@@ -515,6 +531,15 @@ mod tests {
             trials: db.trials_for_run(run).await.unwrap(),
             commits: vec!["commit-sha".into()],
         });
+        campaign.workloads.push(crate::campaign::WorkloadAttempt {
+            file: "src/lib.rs".into(),
+            function: "hot".into(),
+            status: "accepted".into(),
+            reason: None,
+            commit: Some("workload-sha".into()),
+            run_id: Some(workload_run),
+            tests: vec![],
+        });
         campaign.save(&output).unwrap();
         crate::campaign::register_run(&output, empty_run, true).unwrap();
         let report: serde_json::Value = get(format!("/api/repositories/{repo}/run"))
@@ -526,6 +551,10 @@ mod tests {
             .unwrap();
         assert_eq!(report["run"]["id"], empty_run);
         assert_eq!(report["campaign"]["summary"]["accepted_changes"], 1);
+        assert_eq!(
+            report["commit_order"],
+            serde_json::json!(["workload-sha", "commit-sha"])
+        );
         assert_eq!(report["trials"][0]["id"], trial);
         assert_eq!(report["commits"][trial.to_string()], "commit-sha");
         let heat: serde_json::Value = get(format!("/api/repositories/{repo}/heat"))
@@ -623,6 +652,16 @@ mod tests {
             StatusCode::ACCEPTED
         );
         assert!(handle.campaign_active());
+        let status: serde_json::Value = get("/api/status".into())
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(status["activity"]["repository_path"], "/repo");
+        assert_eq!(status["activity"]["stop_requested"], false);
+        assert!(status["activity"]["elapsed_seconds"].is_number());
         assert_eq!(
             post("/api/run")
                 .json(&serde_json::json!({}))
@@ -641,6 +680,15 @@ mod tests {
                 .status(),
             StatusCode::ACCEPTED
         );
+        let status: serde_json::Value = get("/api/status".into())
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(status["campaign_active"], true);
+        assert_eq!(status["activity"]["stop_requested"], true);
         assert_eq!(
             get("/api/repositories".into())
                 .header("host", "other.example")
