@@ -9,6 +9,19 @@ const SOURCE: &str = "pub fn work(xs: &[u8]) -> usize { xs.len() }\npub fn unuse
 const ADDED: &str = "#[cfg(test)]\nmod noctum_workloads {\n    use super::*;\n    #[test]\n    fn work_empty() {\n        assert_eq!(work(std::hint::black_box(&[])), 0);\n    }\n}\n";
 
 #[test]
+fn large_workload_prompt_keeps_the_target_and_full_result_check() {
+    let source = format!("{}\n{}", SOURCE, "// context\n".repeat(2000));
+    let messages = noctum::workload::messages("src/lib.rs", "work", &source, "Keep input fixed.");
+    assert!(messages[0].content.contains("compare the complete result"));
+    assert!(messages[1]
+        .content
+        .contains("pub fn work(xs: &[u8]) -> usize { xs.len() }"));
+    assert!(messages[1].content.contains("Keep input fixed."));
+    assert!(!messages[1].content.contains("pub fn unused"));
+    assert!(messages[1].context[0].contains(&source));
+}
+
+#[test]
 fn boundary_cases_follow_selected_function_syntax() {
     use noctum::workload::BoundaryCases;
     assert_eq!(
@@ -85,6 +98,7 @@ impl Inferencer for Model {
         &self,
         messages: &[ChatMessage],
         _: &AtomicBool,
+        _output: &std::path::Path,
     ) -> anyhow::Result<Completion> {
         self.calls.store(true, Ordering::SeqCst);
         assert!(messages[1].content.contains(SOURCE));

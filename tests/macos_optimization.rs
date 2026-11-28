@@ -22,6 +22,7 @@ impl Inferencer for FixedModel {
         &self,
         messages: &[ChatMessage],
         _: &AtomicBool,
+        _output: &std::path::Path,
     ) -> anyhow::Result<Completion> {
         anyhow::ensure!(
             messages[1].content.contains("Optimization goal: Memory"),

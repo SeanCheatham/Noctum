@@ -89,9 +89,10 @@ pub fn comparable_stdout(bytes: &[u8]) -> Vec<u8> {
 pub struct ChatMessage {
     pub role: String,
     pub content: String,
+    pub context: Vec<String>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Completion {
     pub summary: String,
     pub diff: String,
@@ -116,6 +117,7 @@ pub trait Inferencer: Send + Sync {
         &self,
         messages: &[ChatMessage],
         cancel: &AtomicBool,
+        _output: &std::path::Path,
     ) -> impl std::future::Future<Output = anyhow::Result<Completion>> + Send;
 }
 

@@ -10,6 +10,7 @@ pub mod coverage;
 pub mod daemon;
 pub mod db;
 pub mod diffcheck;
+pub mod evidence;
 pub mod fence;
 pub mod gate;
 pub mod hashutil;

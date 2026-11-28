@@ -7,13 +7,15 @@
     <p>Target {{ target }}</p>
     <p>Counter profile {{ measurement_profile }}</p>
     <p>{{ path }}</p>
-    <p>Last run: {{ run_status }}</p>
+    {% if campaign_status != "" %}<p>Campaign result: {{ campaign_status }}</p>{% endif %}
+    <p>Latest pass: {{ run_status }}</p>
     <p>HEAD {{ git_sha }}</p>
     <p>noctum/perf {{ perf_sha }}</p>
-    <p>Accepted delta this run: {{ delta }}</p>
+    <p>{{ scope }} accepted changes: {{ accepted_changes }}</p>
+    <p>{{ scope }} accepted workloads: {{ accepted_workloads }}</p>
     {% if run_error != "" %}<p>{{ run_error }}</p>{% endif %}
 </div>
-<h2>Baselines</h2>
+<h2>Latest baseline tests</h2>
 <div class="table-wrapper">
 <table>
     <thead><tr><th>Test</th><th>Status</th><th>Instructions</th><th>Memory</th><th>Reason</th></tr></thead>

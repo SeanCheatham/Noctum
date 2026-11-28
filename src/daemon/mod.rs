@@ -116,6 +116,8 @@ impl Daemon {
             test: None,
             max_attempts: None,
             measurement_only: false,
+            require_all_tests: false,
+            campaign_report: None,
             retry: false,
         };
         if !self.campaign.cancel.load(Ordering::SeqCst) {

@@ -96,10 +96,12 @@ struct SourceTests {
     }
 
     @Test func reportDecodesTheDaemonContract() throws {
-        let data = Data(#"{"run":{"id":1,"git_sha":"abc","target":"aarch64-unknown-linux-musl","measurement_profile":"ram-insn-v2","started_at":"today","status":"ok"},"baselines":[],"candidates":[{"id":2,"symbol":"hot","file":"src/lib.rs","line_start":1,"line_end":3,"exclusive_count":700,"share":0.7,"harness":"h","test_name":"work"}],"trials":[{"id":3,"candidate_id":2,"status":"accepted","host_check_passed":true,"stdout_matched":true,"baseline_count":1000,"insn_count":800}],"commits":{"3":"def"}}"#.utf8)
+        let data = Data(#"{"campaign":{"status":"time_limit","started_at":"today","base_commit":"base","summary":{"accepted_changes":1,"accepted_workloads":3,"model_trials":6,"workload_attempts":9}},"run":{"id":1,"git_sha":"abc","target":"aarch64-unknown-linux-musl","measurement_profile":"ram-insn-v2","started_at":"today","status":"ok"},"baselines":[],"candidates":[{"id":2,"symbol":"hot","file":"src/lib.rs","line_start":1,"line_end":3,"exclusive_count":700,"share":0.7,"harness":"h","test_name":"work"}],"trials":[{"id":3,"candidate_id":2,"status":"accepted","host_check_passed":true,"stdout_matched":true,"baseline_count":1000,"insn_count":800}],"commits":{"3":"def"}}"#.utf8)
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let report = try decoder.decode(CampaignReport.self, from: data)
+        #expect(report.campaign?.summary.acceptedChanges == 1)
+        #expect(report.campaign?.summary.acceptedWorkloads == 3)
         #expect(report.run?.gitSha == "abc")
         #expect(report.trials[0].candidateId == report.candidates[0].id)
         #expect(report.trials[0].hostCheckPassed)

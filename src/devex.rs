@@ -414,11 +414,14 @@ pub async fn review(config: &Config, path: &Path, config_path: Option<&Path>) ->
         return Ok(());
     }
     let db = Database::open_read_only(&config.database_path()).await?;
-    println!("{}", review_report(&db, &root, &command).await?);
+    println!(
+        "{}",
+        review_report(&db, &config.data_dir(), &root, &command).await?
+    );
     Ok(())
 }
 
-async fn review_report(db: &Database, root: &Path, command: &str) -> Result<String> {
+async fn review_report(db: &Database, data: &Path, root: &Path, command: &str) -> Result<String> {
     let root_text = root.to_str().context("repository path must be UTF-8")?;
     let repo = db
         .get_repository_by_path(root_text)
@@ -427,6 +430,7 @@ async fn review_report(db: &Database, root: &Path, command: &str) -> Result<Stri
     let Some(run) = db.latest_run(repo.id).await? else {
         return Ok("No runs for this repository.".into());
     };
+    let scope = noctum::campaign::review_scope(db, data, root, run.id).await?;
     let mut text = format!(
         "Repository: {}\nRun: {} ({})\nStarted: {}\nFinished: {}\nBase commit: {}\nTarget: {}\n",
         repo.path,
@@ -449,9 +453,35 @@ async fn review_report(db: &Database, root: &Path, command: &str) -> Result<Stri
             &run.measurement_profile
         }
     )?;
-    let trials = db.trials_for_run(run.id).await?;
+    if let Some(campaign) = &scope.campaign {
+        writeln!(text, "Campaign: {}\nCampaign started: {}\nCampaign base: {}\nCounts cover all campaign passes.", campaign.status, campaign.started_at, campaign.base_commit)?;
+    }
+    let trials = scope.trials;
     let accepted: Vec<_> = trials.iter().filter(|t| t.status == "accepted").collect();
-    writeln!(text, "\nAccepted changes: {}", accepted.len())?;
+    if let Some(campaign) = &scope.campaign {
+        writeln!(text, "\n{}", campaign.summary_text())?;
+        writeln!(text, "Accepted commits, in order:")?;
+        for sha in campaign.accepted_commits() {
+            if valid_sha(&sha)
+                && git(root, &["cat-file", "-e", &format!("{sha}^{{commit}}")])
+                    .await
+                    .success
+            {
+                writeln!(
+                    text,
+                    "git show {sha}\ngit -C {} cherry-pick {sha}",
+                    shell_quote(root_text)
+                )?;
+            } else {
+                writeln!(
+                    text,
+                    "Commit {sha} is not available. Review the saved patch."
+                )?;
+            }
+        }
+    } else {
+        writeln!(text, "\nAccepted changes: {}", accepted.len())?;
+    }
     if !accepted.is_empty() {
         writeln!(
             text,
@@ -508,11 +538,13 @@ async fn review_report(db: &Database, root: &Path, command: &str) -> Result<Stri
                 if parent.success {
                     writeln!(text, "Parent commit: {}", parent.stdout.trim())?;
                 }
-                writeln!(
-                    text,
-                    "To apply: git -C {} cherry-pick {sha}",
-                    shell_quote(root_text)
-                )?;
+                if scope.campaign.is_none() {
+                    writeln!(
+                        text,
+                        "To apply: git -C {} cherry-pick {sha}",
+                        shell_quote(root_text)
+                    )?;
+                }
             } else {
                 writeln!(
                     text,
@@ -542,7 +574,7 @@ async fn review_report(db: &Database, root: &Path, command: &str) -> Result<Stri
             trial.reason.as_deref().unwrap_or("no recorded reason")
         )?;
     }
-    writeln!(text, "\nBaseline tests:")?;
+    writeln!(text, "\nLatest baseline tests:")?;
     let baselines = db.baselines_for_run(run.id).await?;
     if baselines.is_empty() {
         writeln!(text, "No recorded baseline tests.")?;

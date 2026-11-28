@@ -508,4 +508,49 @@ async fn review_shows_committed_pending_and_missing_changes() {
     assert!(output.status.success(), "{output:?}");
     assert_eq!(fixture.git(&["status", "--porcelain"]), before);
     assert_eq!(fixture.git(&["rev-parse", "HEAD"]), sha);
+    let coverage = db
+        .insert_run(repo, &sha, Some("demo"), "ok", None)
+        .await
+        .unwrap();
+    let directory = fixture.config.data_dir().join("campaigns/auto-fixture");
+    fs::create_dir_all(&directory).unwrap();
+    let mut report = noctum::campaign::CampaignReport::new(
+        fixture.root.clone(),
+        base.clone(),
+        std::time::Duration::from_secs(7200),
+    );
+    report.passes.push(noctum::campaign::OptimizationPass {
+        run_id: run,
+        measurement_only: false,
+        status: "ok".into(),
+        error: None,
+        baselines: vec![],
+        trials: db.trials_for_run(run).await.unwrap(),
+        commits: vec![sha.clone()],
+    });
+    report.workloads.push(noctum::campaign::WorkloadAttempt {
+        file: "src/lib.rs".into(),
+        function: "value".into(),
+        status: "accepted".into(),
+        reason: None,
+        commit: Some(base.clone()),
+        run_id: Some(run),
+        tests: vec![],
+    });
+    report.save(&directory).unwrap();
+    noctum::campaign::register_run(&directory, coverage, true).unwrap();
+    let output = fixture.cli(&["review"]);
+    assert!(output.status.success(), "{output:?}");
+    let text = stdout(&output);
+    assert!(text.contains("Counts cover all campaign passes."), "{text}");
+    assert!(
+        text.contains("Accepted changes: 3\nAccepted workloads: 1"),
+        "{text}"
+    );
+    assert!(text.contains(&format!("Trial {accepted}:")), "{text}");
+    assert!(
+        !text.contains(&format!("cherry-pick {missing_sha}")),
+        "{text}"
+    );
+    assert_eq!(fixture.git(&["status", "--porcelain"]), before);
 }

@@ -1,7 +1,7 @@
 use super::*;
 use crate::coverage::{FunctionCoverage, WorkloadEvidence};
 use crate::ports::{ChatMessage, CheckOutput, Completion, MeasureRequest, Measurement};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::Arc;
 
 #[test]
@@ -200,6 +200,7 @@ fn workload_selection_addresses_coverage_gaps_before_ready_functions() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join("src")).unwrap();
     std::fs::write(root.path().join("src/lib.rs"), "fn work() {}\n").unwrap();
+    let editable = HashSet::from([root.path().join("src/lib.rs").canonicalize().unwrap()]);
     for state in [
         CoverageState::Unknown,
         CoverageState::NoMeasuredExecution,
@@ -212,20 +213,27 @@ fn workload_selection_addresses_coverage_gaps_before_ready_functions() {
         ready.analysis.max_loop_depth = 100;
         let mut gap = function();
         gap.coverage = state;
-        let selected = select_workload(root.path(), vec![ready, gap], &BTreeSet::new()).unwrap();
+        let selected =
+            select_workload(root.path(), vec![ready, gap], &BTreeSet::new(), &editable).unwrap();
         assert_eq!(selected.function, "work");
         assert_eq!(selected.coverage, state);
     }
     let mut ready = function();
     ready.coverage = CoverageState::Ready;
-    assert!(select_workload(root.path(), vec![ready], &BTreeSet::new()).is_none());
+    assert!(select_workload(root.path(), vec![ready], &BTreeSet::new(), &editable).is_none());
     let attempted = BTreeSet::from([("src/lib.rs".into(), "work".into())]);
-    assert!(select_workload(root.path(), vec![function()], &attempted).is_none());
+    assert!(select_workload(root.path(), vec![function()], &attempted, &editable).is_none());
     let mut protected = function();
     protected.protected = true;
     let mut test = function();
     test.analysis.is_test = true;
-    assert!(select_workload(root.path(), vec![protected, test], &BTreeSet::new()).is_none());
+    assert!(select_workload(
+        root.path(),
+        vec![protected, test],
+        &BTreeSet::new(),
+        &editable
+    )
+    .is_none());
 }
 
 async fn git(root: &Path, args: &[&str]) -> String {
@@ -234,9 +242,21 @@ async fn git(root: &Path, args: &[&str]) -> String {
     output.stdout.trim().into()
 }
 
-struct DraftModel;
+struct DraftModel(Arc<AtomicUsize>);
 impl Inferencer for DraftModel {
-    async fn complete(&self, _: &[ChatMessage], _: &AtomicBool) -> Result<Completion> {
+    async fn complete(
+        &self,
+        messages: &[ChatMessage],
+        _: &AtomicBool,
+        _output: &std::path::Path,
+    ) -> Result<Completion> {
+        let call = self.0.fetch_add(1, Ordering::SeqCst);
+        assert!(call < 2);
+        if call == 1 {
+            assert!(messages[1].content.contains("test failed"));
+            assert!(messages[1].content.contains("Failed draft:"));
+            assert!(messages[1].content.contains("Do not weaken the tests"));
+        }
         Ok(Completion { summary: "Check a fixed input.".into(), diff: "#[cfg(test)] mod generated { use super::*; #[test] fn fixed() { assert_eq!(work(std::hint::black_box(1)), 2); } }".into() })
     }
 }
@@ -302,8 +322,15 @@ async fn failed_workload_check_keeps_source_and_branch_and_removes_the_stage() {
         data_dir: Some(data.path().into()),
         ..Default::default()
     };
-    let night = Night::new(db, config, NoMeasure, DraftModel, FailedCheck)
-        .with_execution(crate::runtime::Execution::Local);
+    let requests = Arc::new(AtomicUsize::new(0));
+    let night = Night::new(
+        db,
+        config,
+        NoMeasure,
+        DraftModel(requests.clone()),
+        FailedCheck,
+    )
+    .with_execution(crate::runtime::Execution::Local);
     let options = RunOptions::manual(Arc::new(AtomicBool::new(false)));
     let selected = function();
     let mut attempt = WorkloadAttempt {
@@ -350,4 +377,187 @@ async fn failed_workload_check_keeps_source_and_branch_and_removes_the_stage() {
         .join(format!("worktrees/auto-{id}-draft"))
         .exists());
     assert!(attempt.commit.is_none());
+    assert_eq!(requests.load(Ordering::SeqCst), 2);
+    assert!(output.join("added.rs").exists());
+    assert!(output.join("repair/added.rs").exists());
+    assert_eq!(
+        std::fs::read_to_string(output.join("repair/check.txt")).unwrap(),
+        "test failed"
+    );
+}
+
+#[test]
+fn workload_selection_uses_test_harness_sources_with_custom_module_paths() {
+    let root = tempfile::tempdir().unwrap();
+    for directory in ["src", "custom", "examples"] {
+        std::fs::create_dir(root.path().join(directory)).unwrap();
+    }
+    std::fs::write(
+        root.path().join("src/lib.rs"),
+        "#[path = \"../custom/work.rs\"] mod work;\n",
+    )
+    .unwrap();
+    std::fs::write(root.path().join("custom/work.rs"), "fn work() {}\n").unwrap();
+    std::fs::write(root.path().join("examples/demo.rs"), "fn main() {}\n").unwrap();
+    let target = |kind: &str, source: &str| builder::CargoTarget {
+        name: kind.into(),
+        kind: kind.into(),
+        src_path: root.path().join(source),
+        harness: true,
+        test_enabled: true,
+    };
+    let package = builder::ResolvedPackage {
+        name: "fixture".into(),
+        manifest: root.path().join("Cargo.toml"),
+        manifest_dir: root.path().into(),
+        workspace_root: root.path().into(),
+        targets: vec![
+            target("lib", "src/lib.rs"),
+            target("example", "examples/demo.rs"),
+        ],
+        uses_criterion: false,
+    };
+    let files = editable_workload_files(&package);
+    assert!(selector::discover_harness(&root.path().join("src/lib.rs")).is_empty());
+    let mut editable = function();
+    editable.file = "custom/work.rs".into();
+    let mut example = function();
+    example.file = "examples/demo.rs".into();
+    example.analysis.max_loop_depth = 100;
+    let chosen = select_workload(
+        root.path(),
+        vec![example, editable],
+        &BTreeSet::new(),
+        &files,
+    )
+    .unwrap();
+    assert_eq!(chosen.file, "custom/work.rs");
+}
+
+#[tokio::test]
+async fn summary_keeps_accepted_work_after_coverage_and_active_passes() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = crate::db::Database::new(&dir.path().join("results.db"))
+        .await
+        .unwrap();
+    db.run_migrations().await.unwrap();
+    let repo = db
+        .add_repository(dir.path().to_str().unwrap(), "fixture")
+        .await
+        .unwrap();
+    let optimization = db.insert_run(repo, "base", None, "ok", None).await.unwrap();
+    let candidate = db
+        .insert_candidate(
+            optimization,
+            "test",
+            "lib",
+            0,
+            "work",
+            "src/lib.rs",
+            1,
+            2,
+            100,
+            1.0,
+            "blob",
+        )
+        .await
+        .unwrap();
+    for index in 0..6 {
+        let trial = db
+            .insert_trial(
+                candidate,
+                if index == 0 { "accepted" } else { "rejected" },
+                None,
+                Some("Reduce work."),
+                Some("patch"),
+                Some(100),
+                Some(80),
+                Some(0.2),
+                true,
+                true,
+                None,
+            )
+            .await
+            .unwrap();
+        if index == 0 {
+            db.insert_commit(trial, "optimization").await.unwrap();
+        }
+    }
+    let mut report =
+        CampaignReport::new(dir.path().into(), "base".into(), Duration::from_secs(7200));
+    report.passes.push(OptimizationPass {
+        run_id: optimization,
+        measurement_only: false,
+        status: "ok".into(),
+        error: None,
+        baselines: Vec::new(),
+        trials: db.trials_for_run(optimization).await.unwrap(),
+        commits: vec!["optimization".into()],
+    });
+    for index in 0..3 {
+        let run = db
+            .insert_run(repo, "workload", None, "ok", None)
+            .await
+            .unwrap();
+        report.workloads.push(WorkloadAttempt {
+            file: "src/lib.rs".into(),
+            function: "work".into(),
+            status: "accepted".into(),
+            reason: None,
+            commit: Some(format!("workload-{index}")),
+            run_id: Some(run),
+            tests: Vec::new(),
+        });
+    }
+    let coverage = db
+        .insert_run(repo, "latest", None, "ok", None)
+        .await
+        .unwrap();
+    report.passes.push(OptimizationPass {
+        run_id: coverage,
+        measurement_only: true,
+        status: "ok".into(),
+        error: None,
+        baselines: Vec::new(),
+        trials: Vec::new(),
+        commits: Vec::new(),
+    });
+    let output = dir.path().join("campaigns/auto-fixture");
+    std::fs::create_dir_all(&output).unwrap();
+    report.save(&output).unwrap();
+    let text = std::fs::read_to_string(output.join("report.txt")).unwrap();
+    assert!(text.contains("Accepted changes: 1\nAccepted workloads: 3\nModel trials: 6\n"));
+    let saved: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(output.join("report.json")).unwrap()).unwrap();
+    assert_eq!(saved["summary"]["accepted_changes"], 1);
+    let unrelated = dir.path().join("campaigns/unrelated");
+    std::fs::create_dir_all(&unrelated).unwrap();
+    std::fs::write(
+        unrelated.join("report.json"),
+        serde_json::json!({"repository": dir.path(), "passes": [{"run_id": -1}]}).to_string(),
+    )
+    .unwrap();
+    let scope = review_scope(&db, dir.path(), dir.path(), coverage)
+        .await
+        .unwrap();
+    assert_eq!(scope.trials.len(), 6);
+    assert_eq!(scope.campaign.unwrap().summary().accepted_workloads, 3);
+    let active = db
+        .insert_run(repo, "active", None, "ok", None)
+        .await
+        .unwrap();
+    register_run(&output, active, true).unwrap();
+    let scope = review_scope(&db, dir.path(), dir.path(), active)
+        .await
+        .unwrap();
+    assert_eq!(scope.campaign.unwrap().summary().accepted_changes, 1);
+    let manual = db
+        .insert_run(repo, "manual", None, "ok", None)
+        .await
+        .unwrap();
+    let scope = review_scope(&db, dir.path(), dir.path(), manual)
+        .await
+        .unwrap();
+    assert!(scope.campaign.is_none());
+    assert!(scope.trials.is_empty());
 }

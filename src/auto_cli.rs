@@ -173,8 +173,9 @@ pub async fn run(
         directory.join("report.txt").display()
     ))?;
     println!(
-        "Campaign: {}\nReview: {}",
+        "Campaign: {}\n{}Review: {}",
         report.status,
+        report.summary_text(),
         directory.join("report.txt").display()
     );
     result

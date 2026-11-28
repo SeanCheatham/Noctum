@@ -62,14 +62,51 @@ pub async fn repository(State(state): State<Arc<AppState>>, Path(id): Path<i64>)
         Some(run) => state.db.baselines_for_run(run.id).await.unwrap_or_default(),
         None => Vec::new(),
     };
-    let trials = match &run {
-        Some(run) => state.db.trials_for_run(run.id).await.unwrap_or_default(),
-        None => Vec::new(),
+    let scope = if let Some(run) = &run {
+        let data = state.config.read().await.data_dir();
+        match crate::campaign::review_scope(
+            &state.db,
+            &data,
+            std::path::Path::new(&repo.path),
+            run.id,
+        )
+        .await
+        {
+            Ok(scope) => Some(scope),
+            Err(error) => {
+                tracing::error!("cannot read campaign summary: {error:#}");
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            }
+        }
+    } else {
+        None
     };
-    let delta = match &run {
-        Some(run) => state.db.accepted_delta(run.id).await.unwrap_or(0),
-        None => 0,
+    let accepted_changes = scope
+        .as_ref()
+        .map(|scope| {
+            scope
+                .trials
+                .iter()
+                .filter(|trial| trial.status == "accepted")
+                .count()
+        })
+        .unwrap_or(0);
+    let accepted_workloads = scope
+        .as_ref()
+        .and_then(|scope| scope.campaign.as_ref())
+        .map(|report| report.summary().accepted_workloads)
+        .unwrap_or(0);
+    let scope_name = if scope.as_ref().is_some_and(|scope| scope.campaign.is_some()) {
+        "Campaign"
+    } else {
+        "Latest run"
     };
+    let campaign_status = scope
+        .as_ref()
+        .and_then(|scope| scope.campaign.as_ref())
+        .map(|report| report.status.clone())
+        .unwrap_or_default();
+    let trials = scope.map(|scope| scope.trials).unwrap_or_default();
     let page = RepositoryTemplate {
         measurement_profile: run
             .as_ref()
@@ -100,7 +137,10 @@ pub async fn repository(State(state): State<Arc<AppState>>, Path(id): Path<i64>)
             .map(|run| run.status.clone())
             .unwrap_or_else(|| "none".into()),
         run_error: run.and_then(|run| run.error).unwrap_or_default(),
-        delta: delta.to_string(),
+        scope: scope_name.into(),
+        campaign_status,
+        accepted_changes,
+        accepted_workloads,
         baselines: baselines
             .into_iter()
             .map(|row| BaselineRow {
@@ -600,7 +640,7 @@ mod tests {
         );
         assert!(!cheat_html.contains("After"), "{cheat_html}");
 
-        let miss_page = trial(State(state), Path(missed)).await;
+        let miss_page = trial(State(state.clone()), Path(missed)).await;
         let miss_html = body(miss_page).await;
         assert!(miss_html.contains("Hot function fold"), "{miss_html}");
         assert!(miss_html.contains("Why gate miss"), "{miss_html}");
@@ -613,6 +653,34 @@ mod tests {
             miss_html.contains("After 1990000 instructions"),
             "{miss_html}"
         );
+        let output = dir.path().join("campaigns/auto-fixture");
+        std::fs::create_dir_all(&output).unwrap();
+        let mut campaign = crate::campaign::CampaignReport::new(
+            dir.path().into(),
+            "abc123".into(),
+            std::time::Duration::from_secs(7200),
+        );
+        campaign.status = "time_limit".into();
+        campaign.passes.push(crate::campaign::OptimizationPass {
+            run_id,
+            measurement_only: false,
+            status: "ok".into(),
+            error: None,
+            baselines: vec![],
+            trials: state.db.trials_for_run(run_id).await.unwrap(),
+            commits: vec![],
+        });
+        campaign.save(&output).unwrap();
+        let coverage = state
+            .db
+            .insert_run(repo_id, "coverage", None, "ok", None)
+            .await
+            .unwrap();
+        crate::campaign::register_run(&output, coverage, true).unwrap();
+        let html = body(repository(State(state), Path(repo_id)).await).await;
+        assert!(html.contains("Campaign accepted changes: 1"), "{html}");
+        assert!(html.contains("Campaign result: time_limit"), "{html}");
+        assert!(html.contains("shorter encode"), "{html}");
     }
 
     fn app_state(db: Database, config: Config) -> Arc<AppState> {

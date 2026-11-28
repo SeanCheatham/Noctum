@@ -7,6 +7,7 @@ impl Inferencer for NoModel {
         &self,
         _: &[crate::ports::ChatMessage],
         _: &AtomicBool,
+        _output: &std::path::Path,
     ) -> Result<Completion> {
         bail!("no model request is expected")
     }

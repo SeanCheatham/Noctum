@@ -65,8 +65,23 @@ struct Trial: Decodable, Identifiable, Sendable {
     let analysisJson: String?
 }
 
+struct CampaignSummary: Decodable, Sendable {
+    let acceptedChanges: Int
+    let acceptedWorkloads: Int
+    let modelTrials: Int
+    let workloadAttempts: Int
+}
+
+struct CampaignOverview: Decodable, Sendable {
+    let status: String
+    let startedAt: String
+    let baseCommit: String
+    let summary: CampaignSummary
+}
+
 struct CampaignReport: Decodable, Sendable {
     let run: Campaign?
+    let campaign: CampaignOverview?
     let baselines: [Baseline]
     let candidates: [Candidate]
     let trials: [Trial]

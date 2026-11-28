@@ -401,6 +401,24 @@ impl Database {
         Ok(())
     }
 
+    pub async fn workload_scan_history(&self, run_id: i64) -> Result<Vec<(String, String, i64)>> {
+        Ok(sqlx::query_as(
+            "SELECT harness, test_name, insn_count FROM (
+                 SELECT b.harness, b.test_name, b.insn_count,
+                     ROW_NUMBER() OVER (PARTITION BY b.harness, b.test_name ORDER BY b.id DESC) AS position
+                 FROM test_baselines b
+                 JOIN runs r ON r.id = b.run_id JOIN runs current ON current.id = ?
+                 WHERE r.repository_id = current.repository_id AND r.target = current.target
+                 AND r.measurement_profile = current.measurement_profile
+                 AND r.package IS current.package AND r.id < current.id
+                 AND b.status IN ('measured', 'skipped_small') AND b.insn_count IS NOT NULL
+             ) WHERE position = 1",
+        )
+        .bind(run_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
     pub async fn baselines_for_run(&self, run_id: i64) -> Result<Vec<TestBaseline>> {
         Ok(
             sqlx::query_as("SELECT * FROM test_baselines WHERE run_id = ? ORDER BY id")
@@ -556,7 +574,7 @@ impl Database {
             "SELECT t.id FROM trials t
              JOIN candidates c ON c.id = t.candidate_id
              JOIN runs r ON r.id = c.run_id
-             WHERE r.repository_id = ? AND c.test_name = ? AND c.symbol = ? AND c.file_blob = ? AND r.target = ? AND r.measurement_profile = ? AND t.status != 'error'
+             WHERE r.repository_id = ? AND c.test_name = ? AND c.symbol = ? AND c.file_blob = ? AND r.target = ? AND r.measurement_profile = ? AND t.status NOT IN ('error', 'incomplete')
              LIMIT 1",
         )
         .bind(repository_id)
@@ -744,7 +762,7 @@ impl Database {
         let found: Option<(i64,)> = sqlx::query_as(
             "SELECT t.id FROM trials t JOIN candidates c ON c.id = t.candidate_id JOIN runs r ON r.id = c.run_id
              WHERE r.repository_id = ? AND c.file = ? AND c.symbol = ? AND c.search_key = ?
-             AND r.target = ? AND r.measurement_profile = ? AND t.status != 'error' LIMIT 1")
+             AND r.target = ? AND r.measurement_profile = ? AND t.status NOT IN ('error', 'incomplete') LIMIT 1")
             .bind(repository_id).bind(file).bind(symbol).bind(key).bind(target).bind(profile).fetch_optional(&self.pool).await?;
         Ok(found.is_some())
     }
@@ -767,6 +785,81 @@ impl Database {
 mod tests {
     use super::Database;
     use crate::target::GuestTarget;
+
+    #[tokio::test]
+    async fn scan_history_uses_latest_matching_measurements() {
+        let temp = tempfile::tempdir().unwrap();
+        let db = Database::new(&temp.path().join("perf.db")).await.unwrap();
+        db.run_migrations().await.unwrap();
+        let repo = db.add_repository("/fixture", "fixture").await.unwrap();
+        for (package, profile, count) in [
+            (None, "current", 200),
+            (None, "current", 300),
+            (Some("other"), "current", 400),
+            (None, "old", 500),
+        ] {
+            let run = db
+                .insert_run(repo, "head", package, "ok", None)
+                .await
+                .unwrap();
+            db.set_run_profile(run, profile).await.unwrap();
+            db.insert_baseline(
+                run,
+                "lib",
+                "heavy",
+                "measured",
+                Some(count),
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        }
+        let prior = db.insert_run(repo, "head", None, "ok", None).await.unwrap();
+        db.set_run_profile(prior, "current").await.unwrap();
+        db.insert_baseline(
+            prior,
+            "lib",
+            "small",
+            "skipped_small",
+            Some(7),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let run = db
+            .insert_run(repo, "head", None, "running", None)
+            .await
+            .unwrap();
+        db.set_run_profile(run, "current").await.unwrap();
+        db.insert_baseline(
+            run,
+            "lib",
+            "heavy",
+            "measured",
+            Some(600),
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
+        let mut history = db.workload_scan_history(run).await.unwrap();
+        history.sort();
+        assert_eq!(
+            history,
+            vec![
+                ("lib".into(), "heavy".into(), 300),
+                ("lib".into(), "small".into(), 7)
+            ]
+        );
+    }
 
     #[tokio::test]
     async fn target_keeps_run_history_separate() {
@@ -923,6 +1016,25 @@ mod search_tests {
         )
         .await
         .unwrap();
+        db.insert_trial(
+            candidate,
+            "incomplete",
+            Some("Stop requested."),
+            None,
+            Some("saved patch"),
+            Some(100),
+            None,
+            None,
+            false,
+            false,
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(!db
+            .search_exists(repo, "src/lib.rs", "work", "key", target, "profile")
+            .await
+            .unwrap());
         let trial = db
             .insert_trial(
                 candidate,

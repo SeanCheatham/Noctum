@@ -34,8 +34,17 @@ impl IntoResponse for ApiError {
 }
 
 #[derive(Serialize)]
+struct CampaignOverview {
+    status: String,
+    started_at: String,
+    base_commit: String,
+    summary: crate::campaign::CampaignSummary,
+}
+
+#[derive(Serialize)]
 pub struct RunBody {
     run: Option<Run>,
+    campaign: Option<CampaignOverview>,
     baselines: Vec<TestBaseline>,
     candidates: Vec<Candidate>,
     trials: Vec<Trial>,
@@ -46,15 +55,15 @@ pub async fn repository_run(
     State(state): State<Arc<AppState>>,
     Path(id): Path<i64>,
 ) -> Result<Json<RunBody>, ApiError> {
-    if state.db.get_repository(id).await?.is_none() {
-        return Err(ApiError(
-            StatusCode::NOT_FOUND,
-            "Repository not found.".into(),
-        ));
-    }
+    let repo = state
+        .db
+        .get_repository(id)
+        .await?
+        .ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "Repository not found.".into()))?;
     let run = state.db.latest_run(id).await?;
     let mut body = RunBody {
         run,
+        campaign: None,
         baselines: vec![],
         candidates: vec![],
         trials: vec![],
@@ -62,8 +71,25 @@ pub async fn repository_run(
     };
     if let Some(run) = &body.run {
         body.baselines = state.db.baselines_for_run(run.id).await?;
-        body.candidates = state.db.candidates_for_run(run.id).await?;
-        body.trials = state.db.trials_for_run(run.id).await?;
+        let data = state.config.read().await.data_dir();
+        let scope = crate::campaign::review_scope(
+            &state.db,
+            &data,
+            std::path::Path::new(&repo.path),
+            run.id,
+        )
+        .await?;
+        for id in scope.run_ids {
+            body.candidates
+                .extend(state.db.candidates_for_run(id).await?);
+        }
+        body.trials = scope.trials;
+        body.campaign = scope.campaign.map(|report| CampaignOverview {
+            summary: report.summary(),
+            status: report.status,
+            started_at: report.started_at,
+            base_commit: report.base_commit,
+        });
         for trial in &body.trials {
             if let Some(sha) = state.db.commit_for_trial(trial.id).await? {
                 body.commits.insert(trial.id, sha);
@@ -374,7 +400,10 @@ mod tests {
         let db = Database::new(&dir.path().join("perf.db")).await.unwrap();
         db.run_migrations().await.unwrap();
         let repo = db.add_repository("/repo", "fixture").await.unwrap();
-        let config = Arc::new(RwLock::new(Config::default()));
+        let config = Arc::new(RwLock::new(Config {
+            data_dir: Some(dir.path().into()),
+            ..Default::default()
+        }));
         let (_daemon, handle) = Daemon::new(db.clone(), config.clone());
         let state = Arc::new(AppState {
             db: db.clone(),
@@ -470,6 +499,35 @@ mod tests {
             .insert_run(repo, "later", None, "ok", None)
             .await
             .unwrap();
+        let output = dir.path().join("campaigns/auto-fixture");
+        std::fs::create_dir_all(&output).unwrap();
+        let mut campaign = crate::campaign::CampaignReport::new(
+            "/repo".into(),
+            "base".into(),
+            std::time::Duration::from_secs(7200),
+        );
+        campaign.passes.push(crate::campaign::OptimizationPass {
+            run_id: run,
+            measurement_only: false,
+            status: "ok".into(),
+            error: None,
+            baselines: vec![],
+            trials: db.trials_for_run(run).await.unwrap(),
+            commits: vec!["commit-sha".into()],
+        });
+        campaign.save(&output).unwrap();
+        crate::campaign::register_run(&output, empty_run, true).unwrap();
+        let report: serde_json::Value = get(format!("/api/repositories/{repo}/run"))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(report["run"]["id"], empty_run);
+        assert_eq!(report["campaign"]["summary"]["accepted_changes"], 1);
+        assert_eq!(report["trials"][0]["id"], trial);
+        assert_eq!(report["commits"][trial.to_string()], "commit-sha");
         let heat: serde_json::Value = get(format!("/api/repositories/{repo}/heat"))
             .send()
             .await

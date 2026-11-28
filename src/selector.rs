@@ -98,8 +98,21 @@ pub fn logical_harness(package_root: &Path, src_path: &Path, kind: &str) -> Stri
 pub fn discover_harness(root: &Path) -> Vec<DiscoveredTest> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
-    walk_file(root, "", true, &mut out, &mut seen);
+    walk_file(root, "", true, &mut out, &mut seen, &mut HashSet::new());
     out
+}
+
+pub fn harness_source_files(root: &Path) -> HashSet<PathBuf> {
+    let mut files = HashSet::new();
+    walk_file(
+        root,
+        "",
+        true,
+        &mut Vec::new(),
+        &mut HashSet::new(),
+        &mut files,
+    );
+    files
 }
 
 pub fn classify_source(src: &str) -> Vec<DiscoveredTest> {
@@ -159,6 +172,7 @@ fn walk_file(
     root: bool,
     out: &mut Vec<DiscoveredTest>,
     seen: &mut HashSet<PathBuf>,
+    files: &mut HashSet<PathBuf>,
 ) {
     let Ok(canon) = path.canonicalize() else {
         return;
@@ -166,6 +180,7 @@ fn walk_file(
     if !seen.insert(canon.clone()) {
         return;
     }
+    files.insert(canon.clone());
     let Ok(src) = fs::read_to_string(path) else {
         return;
     };
@@ -177,7 +192,7 @@ fn walk_file(
         directory: module_dir(path, root),
         source: &src,
     };
-    walk_items_follow(&file.items, prefix, "", &context, out, seen);
+    walk_items_follow(&file.items, prefix, "", &context, out, seen, files);
     seen.remove(&canon);
 }
 
@@ -194,6 +209,7 @@ fn walk_items_follow(
     file: &SourceFile<'_>,
     out: &mut Vec<DiscoveredTest>,
     seen: &mut HashSet<PathBuf>,
+    files: &mut HashSet<PathBuf>,
 ) {
     for item in items {
         match item {
@@ -220,13 +236,14 @@ fn walk_items_follow(
                         &context,
                         out,
                         seen,
+                        files,
                     );
                 } else {
                     let child = path_attribute(&module.attrs)
                         .map(|p| path_base.join(p))
                         .or_else(|| resolve_mod(&file.directory, &module.ident.to_string()));
                     if let Some(child) = child {
-                        walk_file(&child, &next, false, out, seen);
+                        walk_file(&child, &next, false, out, seen, files);
                     }
                 }
             }

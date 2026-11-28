@@ -47,7 +47,7 @@ enum Command {
         #[arg(long, default_value = ".")]
         repo: PathBuf,
     },
-    /// Show the latest run, accepted changes, and Git commands
+    /// Show campaign results, accepted changes, and Git commands
     Review {
         #[arg(long, default_value = ".")]
         repo: PathBuf,

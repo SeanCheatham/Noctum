@@ -170,11 +170,17 @@ struct CampaignView: View {
                     metric("Worker", value: model.status?.qemu ?? "Unknown")
                 }
                 if let report = model.report, let run = report.run {
-                    GroupBox("Latest campaign · \(run.id)") {
+                    GroupBox(report.campaign == nil ? "Latest run · \(run.id)" : "Latest campaign") {
                         VStack(alignment: .leading, spacing: 10) {
-                            LabeledContent("Result", value: run.status)
-                            LabeledContent("Started", value: run.startedAt)
-                            LabeledContent("Finished", value: run.finishedAt ?? "Active")
+                            if let campaign = report.campaign {
+                                LabeledContent("Campaign result", value: campaign.status)
+                                LabeledContent("Campaign started", value: campaign.startedAt)
+                                LabeledContent("Campaign base", value: campaign.baseCommit)
+                                LabeledContent("Latest pass", value: "\(run.id)")
+                            }
+                            LabeledContent("Pass result", value: run.status)
+                            LabeledContent("Pass started", value: run.startedAt)
+                            LabeledContent("Pass finished", value: run.finishedAt ?? "Active")
                             LabeledContent("Base commit", value: run.gitSha)
                             LabeledContent("Target", value: run.target)
                             LabeledContent("Counter profile", value: run.measurementProfile.isEmpty ? "legacy-tb-v1" : run.measurementProfile)
@@ -183,10 +189,14 @@ struct CampaignView: View {
                     }
                     HStack(spacing: 16) {
                         metric("Candidates", value: "\(report.candidates.count)")
-                        metric("Accepted trials", value: "\(report.trials.filter { $0.status == "accepted" }.count)")
+                        metric("Accepted changes", value: "\(report.trials.filter { $0.status == "accepted" }.count)")
+                        if let campaign = report.campaign {
+                            metric("Accepted workloads", value: "\(campaign.summary.acceptedWorkloads)")
+                        }
                         metric("Other trials", value: "\(report.trials.filter { $0.status != "accepted" }.count)")
                     }
-                    GroupBox("Baseline workloads") {
+                    Text(report.campaign == nil ? "Counts cover the latest run." : "Counts cover all campaign passes.").font(.caption).foregroundStyle(.secondary)
+                    GroupBox("Latest baseline workloads") {
                         if report.baselines.isEmpty {
                             Text("No baseline results.").foregroundStyle(.secondary).padding()
                         } else {

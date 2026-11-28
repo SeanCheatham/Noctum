@@ -17,7 +17,12 @@ struct Saved {
 }
 
 impl Inferencer for Saved {
-    async fn complete(&self, _: &[ChatMessage], _: &AtomicBool) -> Result<Completion> {
+    async fn complete(
+        &self,
+        _: &[ChatMessage],
+        _: &AtomicBool,
+        _output: &std::path::Path,
+    ) -> Result<Completion> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         Ok(self.completion.clone())
     }

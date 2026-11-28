@@ -19,6 +19,7 @@ impl Inferencer for RepairModel {
         &self,
         messages: &[crate::ports::ChatMessage],
         _: &AtomicBool,
+        _output: &std::path::Path,
     ) -> Result<Completion> {
         let message = &messages[1].content;
         let source = message.split("Test source:").next().unwrap();
@@ -175,6 +176,7 @@ async fn repair_uses_the_original_source_as_its_base() {
             &completion,
             &base,
             &opts,
+            &data.path().join("proposal"),
         )
         .await
         .unwrap();
