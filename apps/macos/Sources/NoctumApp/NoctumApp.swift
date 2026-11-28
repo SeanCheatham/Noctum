@@ -82,12 +82,11 @@ struct WorkspaceView: View {
             VStack(spacing: 0) {
                 if let error = model.connectionError {
                     ContentUnavailableView {
-                        Label("Start the Noctum daemon", systemImage: "network.slash")
+                        Label("Cannot connect to Noctum", systemImage: "network.slash")
                     } description: {
-                        Text("Run noctum in Terminal, then connect to its local address.")
                         Text(error).font(.caption)
                     } actions: {
-                        Button("Try again") { Task { await model.refresh() } }
+                        Button("Try again") { Task { await model.connect() } }
                         SettingsLink { Text("Connection settings") }
                     }
                 } else if model.status == nil && model.loading {
@@ -182,7 +181,7 @@ struct ConnectionSettings: View {
     var body: some View {
         Form {
             TextField("Daemon address", text: $model.address)
-            Text("Start the daemon with noctum. Use the address in its web configuration.")
+            Text("The app starts the daemon if needed. Use the address in its web configuration.")
                 .font(.caption).foregroundStyle(.secondary)
             Button("Connect") { Task { await model.connect() } }.disabled(model.loading)
             if let error = model.connectionError { Text(error).foregroundStyle(.red).font(.caption) }

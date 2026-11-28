@@ -4,7 +4,7 @@ set -eu
 
 usage() {
     echo "Usage: $0 [--debug] [--bin-dir PATH]"
-    echo "Build and install both host tools."
+    echo "Build the macOS app and install both host tools."
     printf 'Default directory: %s\n' "${CARGO_HOME:-$HOME/.cargo}/bin"
 }
 
@@ -52,6 +52,7 @@ cargo "$@"
 binary="$project/target/aarch64-apple-darwin/$configuration/noctum"
 helper="$project/target/$configuration/noctum-host"
 codesign --verify --strict "$helper"
+sh scripts/build-app.sh "$configuration"
 
 mkdir -p "$install_dir"
 install -m 755 "$binary" "$helper" "$install_dir/"
@@ -61,3 +62,5 @@ case ":$PATH:" in
     *":$install_dir:"*) ;;
     *) printf 'Add this directory to PATH: %s\n' "$install_dir" ;;
 esac
+app_path=$(printf '%s' "$project/target/$configuration/Noctum.app" | sed 's/["\\$`]/\\&/g')
+printf 'Start the macOS app:\nopen "%s"\n' "$app_path"

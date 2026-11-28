@@ -9,15 +9,21 @@ Build the app from the repository root:
 sh scripts/build-app.sh
 ```
 
-Start the daemon from this source version in Terminal:
+Build and install the host tools from this source version:
 
 ```sh
-cargo run --locked --bin noctum
+./install_local.sh
 ```
 
-Then open `target/release/Noctum.app`. The default connection is
+Then open `target/release/Noctum.app`. The app connects to a running daemon.
+If the connection is refused, it starts `noctum start` and waits for a response.
+It uses the host tools in the build directory or the installation directory.
+The default connection is
 `http://127.0.0.1:8420`. Use Settings to change the local address. The app can
-connect only to a loopback address. Quit the app to close its views. The daemon
+connect only to a loopback address. The address must match the daemon web
+configuration. Startup output is in `~/Library/Logs/Noctum/daemon.log`.
+If startup fails, correct the error and select **Try again**.
+Quit the app to close its views. The daemon
 continues to run.
 
 Use `noctum init` in a Rust repository to register it. Select the repository in

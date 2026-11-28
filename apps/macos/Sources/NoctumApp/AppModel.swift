@@ -30,6 +30,7 @@ final class AppModel {
     var treeError: String?
     var filesLoading = false
     private var generation = 0
+    private let daemon = DaemonLauncher()
 
     var repository: Repository? { repositories.first { $0.id == repositoryID } }
     var candidate: Candidate? { report?.candidates.first { $0.id == candidateID } }
@@ -52,9 +53,8 @@ final class AppModel {
         let selectedID = repositoryID
         do {
             let api = try NoctumAPI(address: address)
-            async let status: DaemonStatus = api.get("api/status")
-            async let repositories: [Repository] = api.get("api/repositories")
-            let (newStatus, newRepositories) = try await (status, repositories)
+            let newStatus = try await daemon.connect { try await api.get("api/status") }
+            let newRepositories: [Repository] = try await api.get("api/repositories")
             guard self.address == address else { return }
             self.status = newStatus
             if !newStatus.campaignActive { stopRequested = false }
@@ -221,6 +221,7 @@ final class AppModel {
     }
 
     func connect() async {
+        daemon.retry()
         clearFiles()
         report = nil
         reportError = nil

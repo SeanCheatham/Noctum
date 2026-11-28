@@ -96,6 +96,8 @@ Developers can build and install both host tools from the current checkout:
 The script installs into `${CARGO_HOME:-$HOME/.cargo}/bin`, usually `~/.cargo/bin`.
 Use `--debug` for a debug build. Use `--bin-dir PATH` to select another installation directory.
 The script reports when that directory is absent from `PATH`.
+It also builds `target/release/Noctum.app` and prints the `open` command.
+With `--debug`, the app is in `target/debug/Noctum.app`.
 
 ## First run
 
@@ -411,8 +413,9 @@ Tests that use `thread_rng`, `OsRng`, or common entropy constructors are skipped
 
 The optional [native Mac app](apps/macos/README.md) controls campaigns and shows
 candidate results, diffs, and saved source with function heatmaps. Build it with
-`sh scripts/build-app.sh`. Start a daemon from the same source version, then open
-`target/release/Noctum.app`. See the app instructions for local development.
+`sh scripts/build-app.sh`, or build and install all tools with `./install_local.sh`.
+Open `target/release/Noctum.app`. The app starts the daemon if needed.
+See the app instructions for local development.
 
 - Home: phase (idle, building, checking, measuring, inferring), window, bundle and model status
 - Repository: last run, baselines, and each candidate's hot function, fenced counts before and after, whether it was kept, and why
