@@ -76,7 +76,7 @@ pub async fn create(
         .map_err(|_| anyhow::anyhow!("a run or workload request is already active"))?;
     noctum::lockfile::verify_model(&data, config.model.quant)?;
     let inferencer = noctum::model::LlamaManager {
-        data_dir: data,
+        data_dir: data.clone(),
         quant: config.model.quant,
     };
     let cancel = Arc::new(AtomicBool::new(false));
@@ -87,17 +87,117 @@ pub async fn create(
         }
     });
     eprintln!("Create a workload draft for {file}::{function}.");
+    let prepared = async {
+        noctum::runtime::prepare_image(&data).await?;
+        std::fs::create_dir_all(data.join("scratch"))?;
+        let stage = tempfile::tempdir_in(data.join("scratch"))?;
+        let source = stage.path().join("source");
+        noctum::worktree::snapshot(&root, &source).await?;
+        let result = async {
+            let repo = if source.join("noctum.toml").exists() {
+                noctum::repo_config::RepoConfig::load(&source)?
+            } else {
+                Default::default()
+            };
+            let session =
+                noctum::runtime::ContainerSession::start(&data, std::slice::from_ref(&root))
+                    .await?;
+            let execution = noctum::runtime::Execution::Container(session.clone());
+            let result = async {
+                execution.ensure_target(&source).await?;
+                let package = noctum::builder::resolve_package_with(
+                    &execution,
+                    &source,
+                    repo.package.as_deref(),
+                )
+                .await?;
+                let mut args: Vec<String> = [
+                    "check",
+                    "--release",
+                    "--message-format=json",
+                    "--target",
+                    execution.target().triple(),
+                    "-p",
+                    &package.name,
+                ]
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
+                args.extend(noctum::builder::feature_args(&repo));
+                let check = execution
+                    .run(
+                        &source,
+                        "cargo",
+                        &args,
+                        &noctum::process::bench_env(),
+                        std::time::Duration::from_secs(repo.timeout_seconds),
+                    )
+                    .await;
+                ensure!(
+                    check.success,
+                    "the source failed the compiler check: {}",
+                    check.combined()
+                );
+                let semantic =
+                    noctum::semantic::context(&execution, &source, file, function, &repo).await?;
+                let report = noctum::static_tools::prepare(&execution, &source, &repo).await?;
+                Ok::<_, anyhow::Error>((report, semantic))
+            }
+            .await;
+            let stopped = session.stop().await;
+            match result {
+                Ok(value) => {
+                    stopped?;
+                    Ok(value)
+                }
+                Err(error) => Err(error),
+            }
+        }
+        .await;
+        let cleanup = noctum::worktree::remove(&root, &source).await;
+        match result {
+            Ok(value) => {
+                cleanup?;
+                Ok(value)
+            }
+            Err(error) => Err(error),
+        }
+    }
+    .await;
+    let (static_report, semantic) = match prepared {
+        Ok(value) => value,
+        Err(error) => {
+            signal.abort();
+            return Err(error);
+        }
+    };
+    let mut instructions = instructions.to_owned();
+    if let Some(report) = &static_report {
+        instructions.push_str(&report.prompt(file, 1, usize::MAX));
+    }
+    let inferencer = noctum::semantic::WithContext {
+        inner: &inferencer,
+        report: semantic.as_ref(),
+    };
     let result = noctum::workload::create(
         &root,
         file,
         function,
-        instructions,
+        &instructions,
         output,
         &inferencer,
         &cancel,
     )
     .await;
     signal.abort();
+    if output.exists() {
+        if let Some(report) = &static_report {
+            noctum::evidence::write_json(&output.join("static.json"), report)?;
+        }
+        if let Some(report) = &semantic {
+            noctum::evidence::write_json(&output.join("semantic.json"), report)?;
+        }
+    }
     result?;
     println!(
         "Draft saved to {}. Review workload.patch and review.txt before application.",

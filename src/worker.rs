@@ -57,6 +57,10 @@ pub async fn serve() -> Result<()> {
             .await;
             reply(result)
         }
+        Some("semantic") => {
+            let request: crate::semantic::Request = request()?;
+            reply(crate::semantic::resolve(&request).await)
+        }
         Some("profile") => reply((|| {
             Ok((
                 std::fs::read_to_string("/opt/noctum/guest/MEASUREMENT_VERSION")?

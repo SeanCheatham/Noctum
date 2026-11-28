@@ -25,6 +25,23 @@ impl Inferencer for FixedModel {
     ) -> anyhow::Result<Completion> {
         let call = self.0.fetch_add(1, Ordering::SeqCst);
         anyhow::ensure!(call < 2, "no further model request is expected");
+        anyhow::ensure!(
+            messages[1]
+                .content
+                .contains("Declared minimum Rust version:"),
+            "static analysis context is missing"
+        );
+        anyhow::ensure!(
+            messages[1]
+                .content
+                .contains("Resolved definitions and types from rust-analyzer")
+                || messages[1]
+                    .context
+                    .iter()
+                    .any(|context| context
+                        .contains("Resolved definitions and types from rust-analyzer")),
+            "resolved context is missing"
+        );
         if messages[0].content.contains("Create Rust workload tests") {
             Ok(Completion {
                 summary: "The sum from zero through 9999 is 49,995,000.".into(),
@@ -154,9 +171,9 @@ async fn campaign_fixture(resume: bool) {
     let options = RunOptions::manual(stop.clone());
     let output = sandbox.path().join("campaign");
     std::fs::create_dir(&output).unwrap();
-    let mut report = CampaignReport::new(root.clone(), head.clone(), Duration::from_secs(300));
+    let mut report = CampaignReport::new(root.clone(), head.clone(), Duration::from_secs(600));
     let result = tokio::time::timeout(
-        Duration::from_secs(300),
+        Duration::from_secs(600),
         campaign::run(&night, &repo, &options, &output, &mut report),
     )
     .await;
@@ -183,7 +200,7 @@ async fn campaign_fixture(resume: bool) {
         stop.store(false, Ordering::SeqCst);
         let resumed_output = sandbox.path().join("resumed");
         std::fs::create_dir(&resumed_output).unwrap();
-        let mut resumed = CampaignReport::new(root.clone(), head.clone(), Duration::from_secs(300));
+        let mut resumed = CampaignReport::new(root.clone(), head.clone(), Duration::from_secs(600));
         let history = night.db.clone();
         let stop_after_accept = stop.clone();
         let repo_id = repo.id;
@@ -202,7 +219,7 @@ async fn campaign_fixture(resume: bool) {
             }
         });
         let result = tokio::time::timeout(
-            Duration::from_secs(300),
+            Duration::from_secs(600),
             campaign::run(&night, &repo, &options, &resumed_output, &mut resumed),
         )
         .await;
@@ -225,18 +242,22 @@ async fn campaign_fixture(resume: bool) {
         .passes
         .iter()
         .find(|pass| !pass.measurement_only)
-        .unwrap();
+        .unwrap_or_else(|| panic!("{report:?}"));
     assert!(report.workloads[0].run_id.unwrap() < first_optimization.run_id);
     let optimization_baselines = night
         .db
         .baselines_for_run(first_optimization.run_id)
         .await
         .unwrap();
-    assert_eq!(optimization_baselines.len(), 1);
-    assert_eq!(
-        optimization_baselines[0].test_name,
-        format!("automatic::fixed_sum_{}", workload_count - 1)
-    );
+    assert_eq!(optimization_baselines.len(), workload_count + 1);
+    assert!(optimization_baselines
+        .iter()
+        .any(|test| test.test_name == "small"));
+    for index in 0..workload_count {
+        assert!(optimization_baselines
+            .iter()
+            .any(|test| test.test_name == format!("automatic::fixed_sum_{index}")));
+    }
 
     assert!(report
         .passes
@@ -270,6 +291,15 @@ async fn campaign_fixture(resume: bool) {
             .any(|trial| trial.status == "accepted"),
         "{report:?}"
     );
+    let accepted = report
+        .passes
+        .iter()
+        .flat_map(|pass| &pass.trials)
+        .find(|trial| trial.status == "accepted")
+        .unwrap();
+    assert!(accepted.tool_output.as_ref().unwrap().contains(&format!(
+        "Other stable workloads checked: {workload_count} of {workload_count}."
+    )));
     assert_eq!(noctum::worktree::head_sha(&root).await.unwrap(), head);
     assert!(git(&root, &["status", "--porcelain"]).await.is_empty());
     assert!(git(&root, &["show", "noctum/perf:src/lib.rs"])
@@ -287,6 +317,7 @@ async fn campaign_fixture(resume: bool) {
 struct RejectCoverage {
     stop: Arc<AtomicBool>,
     workloads: AtomicUsize,
+    repairs: AtomicUsize,
     optimizations: AtomicUsize,
     context_line: String,
 }
@@ -299,16 +330,20 @@ impl Inferencer for RejectCoverage {
         _output: &std::path::Path,
     ) -> anyhow::Result<Completion> {
         if messages[0].content.contains("Create Rust workload tests") {
-            let index = self.workloads.fetch_add(1, Ordering::SeqCst);
-            if index == 3 {
-                self.stop.store(true, Ordering::SeqCst);
-                anyhow::ensure!(
-                    self.optimizations.load(Ordering::SeqCst) == 1,
-                    "optimization must run before the fourth workload attempt"
-                );
-                anyhow::bail!("Stop after the optimization check.");
+            if messages[1].content.contains("Failed draft:") {
+                self.repairs.fetch_add(1, Ordering::SeqCst);
+            } else {
+                let index = self.workloads.fetch_add(1, Ordering::SeqCst);
+                if index == 3 {
+                    self.stop.store(true, Ordering::SeqCst);
+                    anyhow::ensure!(
+                        self.optimizations.load(Ordering::SeqCst) == 1,
+                        "optimization must run before the fourth workload attempt"
+                    );
+                    anyhow::bail!("Stop after the optimization check.");
+                }
+                anyhow::ensure!(index < 3, "too many workload requests");
             }
-            anyhow::ensure!(index < 3, "too many workload requests");
             Ok(Completion {
                 summary: "Reject this draft because it does not call the selected function.".into(),
                 diff: "#[cfg(test)] mod rejected { #[test] fn wrong() { assert!(true); } }".into(),
@@ -394,6 +429,7 @@ async fn rejected_workloads_do_not_prevent_optimization_of_covered_code() {
         RejectCoverage {
             stop: stop.clone(),
             workloads: AtomicUsize::new(0),
+            repairs: AtomicUsize::new(0),
             optimizations: AtomicUsize::new(0),
             context_line: covered.into(),
         },
@@ -412,7 +448,12 @@ async fn rejected_workloads_do_not_prevent_optimization_of_covered_code() {
     session.stop().await.unwrap();
     result.unwrap().unwrap();
     assert_eq!(night.inferencer.workloads.load(Ordering::SeqCst), 4);
-    assert_eq!(night.inferencer.optimizations.load(Ordering::SeqCst), 1);
+    assert_eq!(night.inferencer.repairs.load(Ordering::SeqCst), 3);
+    assert_eq!(
+        night.inferencer.optimizations.load(Ordering::SeqCst),
+        1,
+        "{report:?}"
+    );
     assert!(report.workloads[..3]
         .iter()
         .all(|workload| workload.status == "rejected"));

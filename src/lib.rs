@@ -9,6 +9,7 @@ pub mod config;
 pub mod coverage;
 pub mod daemon;
 pub mod db;
+pub mod diagnostics;
 pub mod diffcheck;
 pub mod evidence;
 pub mod fence;
@@ -27,7 +28,9 @@ pub mod regression;
 pub mod repo_config;
 pub mod runtime;
 pub mod selector;
+pub mod semantic;
 pub mod skip;
+pub mod static_tools;
 pub mod target;
 pub mod web;
 #[cfg(feature = "worker")]

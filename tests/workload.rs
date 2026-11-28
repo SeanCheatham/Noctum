@@ -22,6 +22,29 @@ fn large_workload_prompt_keeps_the_target_and_full_result_check() {
 }
 
 #[test]
+fn large_prompt_keeps_imports_module_names_and_fixture_code() {
+    let source = format!("use crate::model::Input;\n{}\n#[cfg(test)] mod existing {{ fn fixture() -> Input {{ Input::new() }} }}\n{}",
+        SOURCE, "// context\n".repeat(2000));
+    let messages = noctum::workload::messages("src/lib.rs", "work", &source, "Keep input fixed.");
+    let required = &messages[1].content;
+    assert!(required.contains("use crate::model::Input;"));
+    assert!(required.contains("Existing module names: existing"));
+    assert!(required.contains("fn fixture() -> Input { Input::new() }"));
+}
+
+#[test]
+fn draft_cannot_select_a_test_module_helper() {
+    let source = "#[cfg(test)] mod helpers { fn work(xs: &[u8]) -> usize { xs.len() } }\n";
+    let diff = noctum::workload::append_patch("src/lib.rs", source, ADDED).unwrap();
+    assert!(
+        noctum::workload::check_draft("src/lib.rs", "helpers::work", source, &diff)
+            .unwrap_err()
+            .to_string()
+            .contains("production function")
+    );
+}
+
+#[test]
 fn boundary_cases_follow_selected_function_syntax() {
     use noctum::workload::BoundaryCases;
     assert_eq!(

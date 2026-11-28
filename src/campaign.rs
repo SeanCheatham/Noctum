@@ -338,6 +338,7 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
     }
     let mut campaign_options = options.clone();
     campaign_options.campaign_report = Some(directory.to_owned());
+    campaign_options.require_all_tests = true;
     let options = &campaign_options;
     let root = Path::new(&repo.path);
     let dest = night
@@ -359,13 +360,20 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
     let mut attempted = BTreeSet::new();
     let mut workload_attempts = 0;
     let mut measure_first = true;
+    let mut required_workloads = BTreeSet::new();
     while !options.stop.load(Ordering::SeqCst) {
         let config = RepoConfig::load(&dest)?;
         let base = worktree::head_sha(&dest).await?;
         let mut measurement = RunOptions::manual(options.stop.clone());
         measurement.measurement_only = true;
         measurement.campaign_report = options.campaign_report.clone();
-        let pass_options = if measure_first { &measurement } else { options };
+        measurement.require_all_tests = true;
+        let mut pass_options = if measure_first {
+            measurement
+        } else {
+            options.clone()
+        };
+        pass_options.required_workloads = required_workloads.iter().cloned().collect();
         tracing::info!(
             "{}",
             if measure_first {
@@ -376,7 +384,7 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
         );
         let previous = night.db.latest_run(repo.id).await?.map(|run| run.id);
         let pass_result = night
-            .run_worktree(repo, pass_options, &dest, &config, &base)
+            .run_worktree(repo, &pass_options, &dest, &config, &base)
             .await;
         let latest = night.db.latest_run(repo.id).await?;
         let Some(run) = latest.filter(|run| Some(run.id) != previous) else {
@@ -393,12 +401,19 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
         }
         let changed = !commits.is_empty();
         let had_trials = !trials.is_empty();
+        let baselines = night.db.baselines_for_run(run_id).await?;
+        required_workloads.extend(
+            baselines
+                .iter()
+                .filter(|test| matches!(test.status.as_str(), "measured" | "skipped_small"))
+                .map(|test| format!("{}::{}", test.harness, test.test_name)),
+        );
         report.passes.push(OptimizationPass {
             run_id,
             measurement_only: measure_first,
             status: run.status,
             error: run.error,
-            baselines: night.db.baselines_for_run(run_id).await?,
+            baselines,
             trials,
             commits,
         });
@@ -472,6 +487,9 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
             if options.stop.load(Ordering::SeqCst) {
                 attempt.status = "incomplete".into();
             }
+        }
+        if attempt.status == "accepted" {
+            required_workloads.extend(attempt.tests.iter().cloned());
         }
         report.workloads.push(attempt);
         report.save(directory)?;
@@ -584,17 +602,49 @@ async fn add_workload_once<M: Measurer, I: Inferencer, H: HostCheck>(
     instructions: &str,
 ) -> Result<()> {
     tracing::info!(file = %function.file, function = %function.function, "Create a workload");
-    night.execution.suspend_for_inference().await?;
-    workload::create(
+    night.phase("analyzing", &function.function).await;
+    let static_report = crate::static_tools::prepare(&night.execution, dest, config).await?;
+    let semantic = crate::semantic::context(
+        &night.execution,
         dest,
         &function.file,
         &function.function,
-        instructions,
-        output,
-        &night.inferencer,
-        &options.stop,
+        config,
     )
     .await?;
+    let mut instructions = instructions.to_owned();
+    if let Some(report) = &static_report {
+        instructions.push_str(&report.prompt(
+            &function.file,
+            function.line_start,
+            function.line_end,
+        ));
+    }
+    let inferencer = crate::semantic::WithContext {
+        inner: &night.inferencer,
+        report: semantic.as_ref(),
+    };
+    night.execution.suspend_for_inference().await?;
+    night.phase("inferring", &function.function).await;
+    let created = workload::create(
+        dest,
+        &function.file,
+        &function.function,
+        &instructions,
+        output,
+        &inferencer,
+        &options.stop,
+    )
+    .await;
+    if output.exists() {
+        if let Some(report) = &static_report {
+            crate::evidence::write_json(&output.join("static.json"), report)?;
+        }
+        if let Some(report) = &semantic {
+            crate::evidence::write_json(&output.join("semantic.json"), report)?;
+        }
+    }
+    created?;
     ensure!(
         !options.stop.load(Ordering::SeqCst),
         "campaign stop requested"
@@ -644,6 +694,7 @@ async fn add_workload_once<M: Measurer, I: Inferencer, H: HostCheck>(
         let mut validation = config.clone();
         validation.tests = attempt.tests.clone();
         validation.benches.clear();
+        crate::static_tools::prepare(&night.execution, &stage, config).await?;
         let check = night.host.run(&stage, config, &package.name).await?;
         std::fs::write(output.join("check.txt"), &check.output)?;
         ensure!(

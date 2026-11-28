@@ -95,3 +95,96 @@ async fn repeat_count_is_used_and_a_late_disagreement_is_rejected() {
         }
     }
 }
+
+#[tokio::test]
+async fn complete_measurement_keeps_small_workloads_and_rejects_missing_required_work() {
+    let root = tempfile::tempdir().unwrap();
+    let data = tempfile::tempdir().unwrap();
+    assert!(
+        crate::process::run(
+            root.path(),
+            "git",
+            &["init", "-q"],
+            &[],
+            Duration::from_secs(10)
+        )
+        .await
+        .success
+    );
+    let source = root.path().join("test.rs");
+    std::fs::write(&source, "#[test] fn original() {}\n#[test] fn added() {}\n").unwrap();
+    let tests: Vec<_> = selector::discover_harness(&source)
+        .into_iter()
+        .map(|test| LinkedTest {
+            score_name: test.fn_path.clone(),
+            discovered: test,
+            logical: "h".into(),
+            executable: std::env::current_exe().unwrap(),
+            working_directory: root.path().into(),
+            guest_args: vec![],
+            bench: None,
+        })
+        .collect();
+    let db = Database::new(&data.path().join("perf.db")).await.unwrap();
+    db.run_migrations().await.unwrap();
+    let repo = db
+        .add_repository(root.path().to_str().unwrap(), "fixture")
+        .await
+        .unwrap();
+    let mut config = Config {
+        data_dir: Some(data.path().into()),
+        ..Default::default()
+    };
+    config.gate.max_tests = 1;
+    config.gate.min_insn_delta = 1000;
+    let mut night = Night::new(
+        db,
+        config,
+        RepeatedMeasurements {
+            calls: AtomicUsize::new(0),
+            mismatch: None,
+        },
+        Unused,
+        Unused,
+    );
+    let built = BuildSet {
+        tests,
+        bench_skips: Vec::new(),
+    };
+    let required = vec!["h::original".into(), "h::added".into()];
+    for (all_tests, floor, expected) in [(false, 1000, 1), (true, 1000, 2), (true, 10_000, 2)] {
+        night.config.gate.min_insn_delta = floor;
+        let run = night
+            .db
+            .insert_run(repo, "source", None, "ok", None)
+            .await
+            .unwrap();
+        let mut coverage =
+            crate::coverage::CoverageReport::new(root.path(), crate::MUSL_TARGET, "test", floor)
+                .await
+                .unwrap();
+        let mut options = RunOptions::manual(Arc::new(AtomicBool::new(false)));
+        options.require_all_tests = all_tests;
+        let measured = night
+            .baseline(
+                run,
+                root.path(),
+                &RepoConfig::default(),
+                &built,
+                &options,
+                &mut coverage,
+            )
+            .await
+            .unwrap();
+        assert_eq!(measured.len(), expected);
+        assert_eq!(
+            require_stable_workloads(&required, &measured).is_ok(),
+            all_tests
+        );
+        if floor > 1000 {
+            assert!(measured.iter().all(|test| !test.eligible));
+        }
+        let missing = vec!["h::removed".into()];
+        assert!(require_stable_workloads(&missing, &measured).is_err());
+    }
+}

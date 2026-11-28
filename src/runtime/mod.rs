@@ -22,6 +22,12 @@ pub enum Execution {
     Container(ContainerSession),
 }
 impl Execution {
+    pub fn data_dir(&self) -> Option<&Path> {
+        match self {
+            Self::Container(session) => Some(session.data_dir()),
+            _ => None,
+        }
+    }
     pub async fn suspend_for_inference(&self) -> Result<()> {
         match self {
             Self::Unavailable => anyhow::bail!("worker is not connected"),
@@ -58,11 +64,11 @@ impl Execution {
         env: &[(&str, &str)],
         timeout: Duration,
     ) -> CmdOutput {
-        match self {
+        let mut output = match self {
             Self::Unavailable => operation_error(anyhow::anyhow!("worker is not connected")),
             #[cfg(test)]
             Self::Local => process::watch_disk(
-                async { Ok(process::run(cwd, program, args, env, timeout).await) },
+                async { Ok(process::run(cwd, program.as_ref(), args, env, timeout).await) },
                 Duration::from_secs(2),
                 || process::require_free_space(cwd, 2 * 1024 * 1024 * 1024),
             )
@@ -87,7 +93,27 @@ impl Execution {
                     .await
                     .unwrap_or_else(operation_error)
             }
+        };
+        let args: Vec<_> = args
+            .iter()
+            .map(|arg| arg.as_ref().to_string_lossy().into_owned())
+            .collect();
+        if program.as_ref() == "cargo"
+            && args
+                .iter()
+                .any(|arg| arg.starts_with("--message-format=json"))
+        {
+            if let Some(data) = self.data_dir() {
+                match crate::diagnostics::save(&data.join("diagnostics/cargo"), cwd, &args, &output)
+                {
+                    Ok(path) => output
+                        .stderr
+                        .push_str(&format!("\nCargo diagnostics: {}\n", path.display())),
+                    Err(error) => return operation_error(error.context("save Cargo diagnostics")),
+                }
+            }
         }
+        output
     }
     pub async fn ensure_target(&self, cwd: &Path) -> Result<()> {
         let args = ["target", "add", self.target().triple()];
@@ -123,7 +149,21 @@ impl HostCheck for RuntimeHost {
         repo: &crate::repo_config::RepoConfig,
         package: &str,
     ) -> Result<CheckOutput> {
-        crate::builder::host_check_with(&self.0, worktree, repo, package).await
+        let mut check = crate::builder::host_check_with(&self.0, worktree, repo, package).await?;
+        if check.success {
+            match crate::static_tools::check(&self.0, worktree, repo).await {
+                Ok(Some(report)) => check.output.push_str(&format!(
+                    "\nStatic analysis: {}\n",
+                    report.evidence.display()
+                )),
+                Ok(None) => {}
+                Err(error) => {
+                    check.success = false;
+                    check.output.push_str(&format!("\n{error:#}\n"));
+                }
+            }
+        }
+        Ok(check)
     }
 }
 pub enum RuntimeMeasurer {

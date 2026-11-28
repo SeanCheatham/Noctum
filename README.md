@@ -213,6 +213,51 @@ The default time limit is eight hours. Use whole hours (`h`), minutes (`m`), or 
 
 The campaign first measures existing workloads without optimization requests. It then requests workloads for eligible functions with unknown coverage, no measured execution, insufficient work, or unstable measurements. Functions with loops or memory findings have priority. Workload files must be reachable from an enabled library, binary, or integration test harness. Each function is requested once per campaign. Functions with usable measurements remain available for optimization. After each workload attempt, the campaign measures coverage again. An optimization pass starts after at most three workload attempts, or sooner when no eligible gap remains. Failed attempts count toward this limit. Accepted optimizations trigger another coverage check.
 
+Each campaign pass measures all configured tests. The `max_scan` and `max_tests`
+limits do not apply to campaign passes. An empty test list selects all discovered
+tests. Skip rules still apply. Each stable workload stays required for the
+campaign, including workloads below the optimization floor and newly accepted
+tests. A missing, failed, or unstable required workload stops the pass before
+optimization. All other stable workloads are checked again before each code
+change is accepted. More selected tests increase campaign time.
+
+Test module helpers and integration test functions are excluded from production
+targets. Workload requests keep imports, existing module names, a test or fixture
+example, and matching repository type definitions and constructors as required
+input. These matches use syntax; they do not resolve types. If required input
+exceeds the model limit, the request stops before generation.
+
+Before a model request, Noctum runs Clippy on the selected package's production
+targets. It uses the Linux target, release profile, and configured features.
+Performance and code simplification hints go to the model. These hints do not
+establish an improvement. Measured workloads still control acceptance.
+
+Clippy checks standard library APIs against the package's `rust-version`,
+including an inherited workspace value. New minimum Rust version violations
+reject a proposal and can receive the normal repair attempt. Existing violations
+remain in the report. A version check cannot establish compatibility with an
+older compiler for all syntax, dependencies, or build scripts. If `rust-version`
+is absent, the report states that no minimum version is declared.
+
+Each Cargo JSON build saves compiler messages under `diagnostics/cargo/` in the
+data directory. Records keep diagnostic codes, spans, child messages, and suggested
+edits. Check output links to these records. Static reports are under `analysis/`.
+Successful reports are cached by source inputs, target, configuration, and compiler
+version. Model requests also save `static.json` and `semantic.json` when available.
+
+A worker-side `rust-analyzer` process resolves definitions, aliases, and inferred
+types for the selected function. It uses the same target and feature selection.
+Reports state query limits. Model input can contain less source than the full
+report. The process and its compiler children stop before inference. Analysis
+errors stop the request; they do not become successful checks. Worker setup
+installs Clippy, rust-analyzer, and Rust source. A repository toolchain override
+must also provide these components.
+
+`workload draft` now uses a temporary worker snapshot for compiler checks and
+resolved context. Its source checkout is kept unchanged. The snapshot is removed
+and the worker stops before model generation. The first analysis can download
+public dependencies and increase setup time.
+
 New tests must pass the package check and both measurement runs. Every selected draft test is measured, including tests beyond the scan cap. At least one new workload must show stable execution of the selected function above the instruction floor. A failed build or draft check can receive one repair attempt. The repair must pass the full checks. Both drafts and their check results are kept. Failed drafts are rejected. Accepted workloads are added to the test selection when that selection is explicit. Optimization passes use sweep selection and the configured acceptance limits. Coverage here means measured execution in a usable workload. It does not establish complete behavior or branch coverage.
 
 In a performance loop, compare each complete result with its expected result. A length or checksum alone is not sufficient for text or collections. Use fixed data constants when possible. Input and expected-result formatting adds work to the measurement. The complete test body is measured.

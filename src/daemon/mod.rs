@@ -129,6 +129,7 @@ impl Daemon {
             max_attempts: None,
             measurement_only: false,
             require_all_tests: false,
+            required_workloads: Vec::new(),
             campaign_report: None,
             retry: false,
         };

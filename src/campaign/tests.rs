@@ -407,6 +407,7 @@ fn workload_selection_uses_test_harness_sources_with_custom_module_paths() {
         test_enabled: true,
     };
     let package = builder::ResolvedPackage {
+        rust_version: None,
         name: "fixture".into(),
         manifest: root.path().join("Cargo.toml"),
         manifest_dir: root.path().into(),

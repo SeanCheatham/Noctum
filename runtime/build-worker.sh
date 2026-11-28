@@ -15,6 +15,7 @@ apt-get install -y --no-install-recommends \
     musl-tools libfdt-dev
 rm -rf /var/lib/apt/lists/*
 rustup target add aarch64-unknown-linux-musl
+rustup component add clippy rust-analyzer rust-src
 mkdir -p /opt/noctum
 rm -rf /src
 mkdir -p /src

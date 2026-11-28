@@ -44,6 +44,7 @@ enum ProgressDisplay {
         switch phase {
         case "preparing": return "Prepare tools and worker"
         case "building": return "Build repository"
+        case "analyzing": return "Check source"
         case "measuring": return "Measure workload"
         case "inferring": return "Request a model change"
         case "checking": return "Check tests and output"

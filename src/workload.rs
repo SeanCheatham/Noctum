@@ -9,6 +9,8 @@ use syn::visit::Visit;
 
 use crate::ports::{ChatMessage, Completion, Inferencer};
 
+mod context;
+
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct BoundaryCases {
     pub unicode_byte_limits: bool,
@@ -103,8 +105,8 @@ pub fn messages(file: &str, function: &str, source: &str, instructions: &str) ->
         ChatMessage {
             role: "user".into(),
             content: format!(
-                "File: {file}\nFunction: {function}\nUser notes:\n{instructions}\n\n{}\nRequired source:\n```rust\n{required}\n```\n",
-                BoundaryCases::for_function(source, function).checklist()
+                "File: {file}\nFunction: {function}\nUser notes:\n{instructions}\n\n{}\nRequired source:\n```rust\n{required}\n```\n\nRequired file context:\n{}",
+                BoundaryCases::for_function(source, function).checklist(), context::local(source, function)
             ),
             context,
         },
@@ -267,10 +269,7 @@ pub fn check_draft(file: &str, function: &str, source: &str, diff: &str) -> Resu
         .into_iter()
         .find(|span| span.path == function)
         .context("the selected function is missing")?;
-    ensure!(
-        !crate::analysis::analyze(&selected.source, selected.line_start).is_test,
-        "select a production function"
-    );
+    ensure!(!selected.is_test, "select a production function");
     Ok(tests.names)
 }
 
@@ -304,13 +303,13 @@ pub async fn create<I: Inferencer>(
     ensure!(!selected.analysis.is_test, "select a production function");
     let source = std::fs::read_to_string(path)?;
     let source_hash = crate::coverage::source_hash(&root).await?;
+    let mut messages = messages(file, function, &source, instructions);
+    messages[1]
+        .content
+        .push_str(&context::repository(&root, function, &source).await?);
     std::fs::create_dir(output).context("create the draft directory")?;
     let completion = inferencer
-        .complete(
-            &messages(file, function, &source, instructions),
-            cancel,
-            &output.join("model"),
-        )
+        .complete(&messages, cancel, &output.join("model"))
         .await?;
     crate::evidence::write_json(&output.join("completion.json"), &completion)?;
     let Completion {

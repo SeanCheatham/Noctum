@@ -180,7 +180,8 @@ pub fn rank_with_floor(
             .map(|span| (span.line_start, span.line_end, span.source.clone()))
             .unwrap_or((0, 0, String::new()));
         ranked.push(HotFunction {
-            is_test: name == test_name
+            is_test: span.is_some_and(|span| span.is_test)
+                || name == test_name
                 || name.ends_with(&format!("::{test_name}"))
                 || test_name.ends_with(&format!("::{name}")),
             name,
@@ -393,12 +394,14 @@ mod tests {
                     line_start: 1,
                     line_end: 5,
                     source: "fn encode() {}".into(),
+                    is_test: false,
                 },
                 FnSpan {
                     path: "encode_batch".into(),
                     line_start: 10,
                     line_end: 20,
                     source: "fn encode_batch() {}".into(),
+                    is_test: false,
                 },
             ],
         );
@@ -443,6 +446,7 @@ mod tests {
                 line_start: 1,
                 line_end: 4,
                 source: "fn encode() {}".into(),
+                is_test: false,
             }],
         );
         spans.insert(
@@ -452,6 +456,7 @@ mod tests {
                 line_start: 1,
                 line_end: 3,
                 source: "fn load() {}".into(),
+                is_test: false,
             }],
         );
         let ranked = rank(

@@ -37,6 +37,7 @@ pub struct RunOptions {
     pub max_attempts: Option<u32>,
     pub measurement_only: bool,
     pub require_all_tests: bool,
+    pub required_workloads: Vec<String>,
     pub campaign_report: Option<PathBuf>,
     pub retry: bool,
 }
@@ -52,6 +53,7 @@ impl RunOptions {
             max_attempts: None,
             measurement_only: false,
             require_all_tests: false,
+            required_workloads: Vec::new(),
             campaign_report: None,
             retry: false,
         }
@@ -251,12 +253,18 @@ where
             self.config.gate.min_insn_delta,
         )
         .await?;
-        let built = match self.select_and_build(dest, repo_config).await {
+        let built = match self
+            .select_and_build(dest, repo_config, opts.require_all_tests)
+            .await
+        {
             Ok(built) => built,
             Err(err) => {
+                if !opts.required_workloads.is_empty() {
+                    bail!("required campaign workloads could not be built: {err}");
+                }
                 return self
                     .close(run_id, dest, "skipped", Some(&err.to_string()))
-                    .await
+                    .await;
             }
         };
         if !self.proceed(opts) {
@@ -267,6 +275,10 @@ where
             .baseline(run_id, dest, repo_config, &built, opts, &mut coverage)
             .await?;
         self.db.save_coverage(run_id, &coverage).await?;
+        if !self.proceed(opts) {
+            return self.close(run_id, dest, "ok", None).await;
+        }
+        require_stable_workloads(&opts.required_workloads, &measured)?;
         if opts.measurement_only {
             return self.close(run_id, dest, "ok", None).await;
         }
@@ -299,7 +311,12 @@ where
         Ok(())
     }
 
-    async fn select_and_build(&self, dest: &Path, repo_config: &RepoConfig) -> Result<BuildSet> {
+    async fn select_and_build(
+        &self,
+        dest: &Path,
+        repo_config: &RepoConfig,
+        all_tests: bool,
+    ) -> Result<BuildSet> {
         if self.config.optimization.measures_memory() {
             for (file, _) in collect_spans(dest).await? {
                 let source = std::fs::read_to_string(dest.join(&file))?;
@@ -349,7 +366,12 @@ where
                 repo_config.timeout_seconds,
             )
             .await?;
-            selected = select_tests(&active, repo_config, self.config.gate.max_scan as usize)?;
+            let scan_limit = if all_tests {
+                usize::MAX
+            } else {
+                self.config.gate.max_scan as usize
+            };
+            selected = select_tests(&active, repo_config, scan_limit)?;
             if selected.iter().any(|test| test.skip.is_none()) {
                 inject_selected(
                     dest,
@@ -634,7 +656,7 @@ where
             mapped_function |= ranked.mapped_function;
             for mut hot in ranked.functions {
                 let evidence = analysis::analyze(&hot.source, hot.line_start);
-                hot.is_test = evidence.is_test
+                hot.is_test |= evidence.is_test
                     || (test.identity.bench.is_some()
                         && hot.name == test.identity.discovered.file_fn_path
                         && rel_path(dest, &test.identity.discovered.file).as_deref()
@@ -961,6 +983,7 @@ where
         if !self.proceed(opts) {
             return Ok(TrialFlow::Stop);
         }
+        crate::static_tools::prepare(&self.execution, dest, repo_config).await?;
         worktree::apply(dest, &completion.diff, false).await?;
         let host = self
             .host_with_repair(
@@ -1318,8 +1341,30 @@ where
         messages[1].content.push_str(&format!("\nOptimization goal: {:?}\nMemory metric: {:?}\nMaximum instruction increase ratio: {}\nMaximum increase ratio for each memory metric: {}\nBaseline memory: {:?}\n\n{}", self.config.optimization.goal, self.config.optimization.memory_metric, self.config.optimization.max_cpu_increase_ratio, self.config.optimization.max_memory_increase_ratio, test.baseline.memory, evidence.prompt()));
         messages[1].content.push_str(&format!("\nCPU improvement floors: {} instructions and ratio {}\nMemory improvement floors: {} selected units and ratio {}\n", self.config.gate.min_insn_delta, self.config.gate.min_improvement_ratio, self.config.optimization.min_memory_delta, self.config.optimization.min_memory_ratio));
         let cancel = Arc::new(AtomicBool::new(false));
-        self.execution.suspend_for_inference().await?;
         let output = crate::evidence::request_directory(&self.config.data_dir().join("inference"))?;
+        if self.execution.data_dir().is_some() {
+            self.phase("analyzing", &hot.name).await;
+            let repo_config = RepoConfig::load(dest)?;
+            if let Some(report) =
+                crate::static_tools::prepare(&self.execution, dest, &repo_config).await?
+            {
+                messages[1].content.push_str(&report.prompt(
+                    &hot.file,
+                    hot.line_start,
+                    hot.line_end,
+                ));
+                crate::evidence::write_json(&output.join("static.json"), &report)?;
+            }
+            if let Some(report) =
+                crate::semantic::context(&self.execution, dest, &hot.file, &hot.name, &repo_config)
+                    .await?
+            {
+                messages[1].context.insert(0, report.prompt());
+                crate::evidence::write_json(&output.join("semantic.json"), &report)?;
+            }
+        }
+        self.execution.suspend_for_inference().await?;
+        self.phase("inferring", &hot.name).await;
         crate::evidence::write_json(
             &output.join("context.json"),
             &serde_json::json!({"candidate_id": pick.candidate_id, "file": hot.file, "function": hot.name, "repair": repair_diff.is_some()}),
@@ -2051,7 +2096,7 @@ where
             .collect();
         workloads.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
         let context = serde_json::to_vec(&(
-            "workload-regressions-v1",
+            "workload-regressions-static-v2",
             source,
             &hot.name,
             &test.identity.logical,
@@ -2080,7 +2125,7 @@ where
         }
     }
 
-    async fn phase(&self, phase: &str, detail: &str) {
+    pub(crate) async fn phase(&self, phase: &str, detail: &str) {
         let _ = self.db.set_daemon("running", phase, Some(detail)).await;
     }
 }
@@ -2599,6 +2644,17 @@ fn source_files(tests: &[DiscoveredTest]) -> Vec<PathBuf> {
     files.sort();
     files.dedup();
     files
+}
+
+fn require_stable_workloads(required: &[String], measured: &[ScoredTest]) -> Result<()> {
+    for required in required {
+        if !measured.iter().any(|test| {
+            format!("{}::{}", test.identity.logical, test.identity.score_name) == *required
+        }) {
+            bail!("required campaign workload has no stable measurement: {required}");
+        }
+    }
+    Ok(())
 }
 
 fn locate_dump(elf: &[u8], measurement: &Measurement) -> Result<HashMap<u64, LineHit>> {
