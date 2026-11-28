@@ -42,12 +42,18 @@ struct WorkspaceView: View {
             VStack(alignment: .leading, spacing: 0) {
                 Label("Noctum", systemImage: "moon.fill")
                     .font(.title2.bold()).padding(20)
-                Picker("View", selection: $workspace) {
+                List(selection: Binding<Workspace?>(
+                    get: { workspace },
+                    set: { if let selection = $0 { workspace = selection } }
+                )) {
                     ForEach(Workspace.allCases) { item in
                         Label(item.rawValue, systemImage: item.icon).tag(item)
                     }
                 }
-                .pickerStyle(.inline).padding(.horizontal, 12)
+                .listStyle(.sidebar)
+                .scrollDisabled(true)
+                .frame(height: 112)
+                .accessibilityLabel("View")
                 List(selection: $model.repositoryID) {
                     Section("Repositories") {
                         ForEach(model.repositories) { repo in
@@ -58,6 +64,7 @@ struct WorkspaceView: View {
                         }
                     }
                 }
+                .listStyle(.sidebar)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Circle().fill(model.status == nil ? Color.orange : Color.green).frame(width: 7, height: 7)
