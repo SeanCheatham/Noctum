@@ -18,6 +18,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy, rustfmt, rust-analyzer, rust-src
+          targets: aarch64-unknown-linux-musl
       - uses: actions/cache@v4
         with:
           path: |
