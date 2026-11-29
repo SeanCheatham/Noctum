@@ -130,6 +130,7 @@ impl Daemon {
             measurement_only: false,
             require_all_tests: false,
             required_workloads: Vec::new(),
+            deferred_functions: Default::default(),
             campaign_report: None,
             retry: false,
         };

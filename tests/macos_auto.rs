@@ -237,11 +237,12 @@ async fn campaign_fixture(resume: bool) {
     }
     session.stop().await.unwrap();
     assert_eq!(report.status, if resume { "stopped" } else { "exhausted" });
-    assert!(report.passes[0].measurement_only);
+    assert!(!report.passes[0].measurement_only);
+    assert!(report.passes[0].trials.is_empty());
     let first_optimization = report
         .passes
         .iter()
-        .find(|pass| !pass.measurement_only)
+        .find(|pass| !pass.trials.is_empty())
         .unwrap_or_else(|| panic!("{report:?}"));
     assert!(report.workloads[0].run_id.unwrap() < first_optimization.run_id);
     let optimization_baselines = night
@@ -350,8 +351,8 @@ impl Inferencer for RejectCoverage {
             })
         } else {
             anyhow::ensure!(
-                self.workloads.load(Ordering::SeqCst) == 3,
-                "coverage must run before optimization"
+                self.workloads.load(Ordering::SeqCst) == 0,
+                "optimize the measured function before requesting workloads"
             );
             anyhow::ensure!(
                 self.optimizations.fetch_add(1, Ordering::SeqCst) == 0,

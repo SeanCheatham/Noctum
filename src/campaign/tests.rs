@@ -90,13 +90,16 @@ async fn workload_acceptance_needs_every_new_test_and_target_execution() {
     baseline.status = "measured".into();
     assert!(validate_evidence(&[], &coverage, &selected, &tests).is_err());
     coverage.functions[0].workloads[0].state = CoverageState::InsufficientWork;
-    assert!(validate_evidence(
+    coverage.functions[0].workloads[0].instructions = 500;
+    let error = validate_evidence(
         std::slice::from_ref(&baseline),
         &coverage,
         &selected,
-        &tests
+        &tests,
     )
-    .is_err());
+    .unwrap_err();
+    let failure = error.downcast_ref::<SmallWorkload>().unwrap();
+    assert_eq!((failure.instructions, failure.minimum), (500, 10_000));
     coverage.functions[0].workloads[0].state = CoverageState::Ready;
     coverage.functions[0].workloads[0].test = "old_workload".into();
     assert!(validate_evidence(
@@ -174,6 +177,19 @@ fn morning_report_keeps_commit_order_across_workloads_and_passes() {
         tests: Vec::new(),
     });
     report.save(root.path()).unwrap();
+    let legacy: CampaignReport =
+        serde_json::from_slice(&std::fs::read(root.path().join("report.json")).unwrap()).unwrap();
+    assert!(legacy.phase_millis.is_empty());
+    assert!(legacy.model_usage.is_none());
+    report.phase_millis.insert("building".into(), 1500);
+    report.model_usage = Some(ModelUsage {
+        requests: 2,
+        failed_requests: 1,
+        requests_with_token_counts: 1,
+        input_tokens: 25,
+        output_tokens: 10,
+        ..Default::default()
+    });
     report.status = "time_limit".into();
     report.save(root.path()).unwrap();
     let text = std::fs::read_to_string(root.path().join("report.txt")).unwrap();
@@ -193,6 +209,10 @@ fn morning_report_keeps_commit_order_across_workloads_and_passes() {
     let saved: serde_json::Value =
         serde_json::from_slice(&std::fs::read(root.path().join("report.json")).unwrap()).unwrap();
     assert_eq!(saved["status"], "time_limit");
+    assert!(text.contains("building: 1.5 s"));
+    assert!(text.contains("Model requests: 2 (1 failed or stopped)"));
+    assert!(text.contains("Requests with token counts: 1 (25 input tokens, 10 output tokens)"));
+    assert_eq!(saved["model_usage"]["failed_requests"], 1);
 }
 
 #[test]
@@ -213,27 +233,27 @@ fn workload_selection_addresses_coverage_gaps_before_ready_functions() {
         ready.analysis.max_loop_depth = 100;
         let mut gap = function();
         gap.coverage = state;
-        let selected =
-            select_workload(root.path(), vec![ready, gap], &BTreeSet::new(), &editable).unwrap();
+        let selected = workload_candidates(root.path(), vec![ready, gap], &editable)
+            .next()
+            .unwrap();
         assert_eq!(selected.function, "work");
         assert_eq!(selected.coverage, state);
     }
     let mut ready = function();
     ready.coverage = CoverageState::Ready;
-    assert!(select_workload(root.path(), vec![ready], &BTreeSet::new(), &editable).is_none());
-    let attempted = BTreeSet::from([("src/lib.rs".into(), "work".into())]);
-    assert!(select_workload(root.path(), vec![function()], &attempted, &editable).is_none());
+    assert!(workload_candidates(root.path(), vec![ready], &editable)
+        .next()
+        .is_none());
+
     let mut protected = function();
     protected.protected = true;
     let mut test = function();
     test.analysis.is_test = true;
-    assert!(select_workload(
-        root.path(),
-        vec![protected, test],
-        &BTreeSet::new(),
-        &editable
-    )
-    .is_none());
+    assert!(
+        workload_candidates(root.path(), vec![protected, test], &editable)
+            .next()
+            .is_none()
+    );
 }
 
 async fn git(root: &Path, args: &[&str]) -> String {
@@ -425,13 +445,9 @@ fn workload_selection_uses_test_harness_sources_with_custom_module_paths() {
     let mut example = function();
     example.file = "examples/demo.rs".into();
     example.analysis.max_loop_depth = 100;
-    let chosen = select_workload(
-        root.path(),
-        vec![example, editable],
-        &BTreeSet::new(),
-        &files,
-    )
-    .unwrap();
+    let chosen = workload_candidates(root.path(), vec![example, editable], &files)
+        .next()
+        .unwrap();
     assert_eq!(chosen.file, "custom/work.rs");
 }
 

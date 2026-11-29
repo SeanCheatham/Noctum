@@ -69,6 +69,7 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
         .with_execution(crate::runtime::Execution::Local);
     let hot = selector::function_spans(ORIGINAL).remove(0);
     let mut pick = Pick {
+        saved_proposal: false,
         hot: HotFunction {
             name: hot.path,
             file: "src/lib.rs".into(),
@@ -146,9 +147,26 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
             &RepoConfig::default(),
             &pick.hot,
             &test,
-            std::slice::from_ref(&test),
+            &workload_hash(root.path(), std::slice::from_ref(&test)).unwrap(),
+            None,
         )
         .unwrap();
+    let original_floor = night.config.gate.min_insn_delta;
+    night.config.gate.min_insn_delta += 1;
+    assert_ne!(
+        key,
+        night
+            .search_key(
+                root.path(),
+                &RepoConfig::default(),
+                &pick.hot,
+                &test,
+                &workload_hash(root.path(), std::slice::from_ref(&test)).unwrap(),
+                None,
+            )
+            .unwrap()
+    );
+    night.config.gate.min_insn_delta = original_floor;
     let mut contexts = [
         ScoredTest {
             identity: test.identity.clone(),
@@ -170,7 +188,8 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
             &RepoConfig::default(),
             &pick.hot,
             &test,
-            &contexts,
+            &workload_hash(root.path(), &contexts).unwrap(),
+            None,
         )
         .unwrap();
     assert_ne!(key, full_key);
@@ -183,7 +202,8 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
                 &RepoConfig::default(),
                 &pick.hot,
                 &test,
-                &contexts
+                &workload_hash(root.path(), &contexts).unwrap(),
+                None,
             )
             .unwrap()
     );
@@ -196,7 +216,8 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
                 &RepoConfig::default(),
                 &pick.hot,
                 &test,
-                &contexts
+                &workload_hash(root.path(), &contexts).unwrap(),
+                None,
             )
             .unwrap()
     );
@@ -210,7 +231,8 @@ async fn memory_acceptance_saves_evidence_and_rejection_restores_source() {
                 &changed_config,
                 &pick.hot,
                 &test,
-                std::slice::from_ref(&test)
+                &workload_hash(root.path(), std::slice::from_ref(&test)).unwrap(),
+                None,
             )
             .unwrap()
     );

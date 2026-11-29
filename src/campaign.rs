@@ -1,6 +1,6 @@
 //! Run workload and optimization checks until a stop is requested.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
@@ -42,10 +42,30 @@ pub struct CampaignReport {
     pub base_commit: String,
     pub started_at: String,
     pub duration_seconds: u64,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub phase_millis: BTreeMap<String, u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_usage: Option<ModelUsage>,
     pub status: String,
     pub error: Option<String>,
     pub passes: Vec<OptimizationPass>,
     pub workloads: Vec<WorkloadAttempt>,
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ModelUsage {
+    pub requests: u64,
+    pub failed_requests: u64,
+    pub elapsed_ms: u64,
+    pub server_starts: u64,
+    pub startup_ms: u64,
+    pub requests_with_server_timings: u64,
+    pub prompt_ms: f64,
+    pub generation_ms: f64,
+    pub requests_with_token_counts: u64,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -76,6 +96,7 @@ pub struct CampaignSummary {
     pub accepted_workloads: usize,
     pub model_trials: usize,
     pub workload_attempts: usize,
+    pub trial_outcomes: BTreeMap<String, usize>,
 }
 
 pub struct ReviewScope {
@@ -179,6 +200,8 @@ impl CampaignReport {
             base_commit,
             started_at: chrono::Utc::now().to_rfc3339(),
             duration_seconds: duration.as_secs(),
+            phase_millis: BTreeMap::new(),
+            model_usage: None,
             status: "running".into(),
             error: None,
             passes: Vec::new(),
@@ -206,13 +229,13 @@ impl CampaignReport {
     }
 
     pub fn summary(&self) -> CampaignSummary {
+        let mut outcomes = BTreeMap::new();
+        for trial in self.passes.iter().flat_map(|pass| &pass.trials) {
+            *outcomes.entry(trial.status.clone()).or_default() += 1;
+        }
         CampaignSummary {
-            accepted_changes: self
-                .passes
-                .iter()
-                .flat_map(|pass| &pass.trials)
-                .filter(|trial| trial.status == "accepted")
-                .count(),
+            accepted_changes: outcomes.get("accepted").copied().unwrap_or(0),
+            trial_outcomes: outcomes,
             accepted_workloads: self
                 .workloads
                 .iter()
@@ -225,7 +248,40 @@ impl CampaignReport {
 
     pub fn summary_text(&self) -> String {
         let summary = self.summary();
-        format!("Accepted changes: {}\nAccepted workloads: {}\nModel trials: {}\nWorkload attempts: {}\n", summary.accepted_changes, summary.accepted_workloads, summary.model_trials, summary.workload_attempts)
+        let mut text = format!("Accepted changes: {}\nAccepted workloads: {}\nModel trials: {}\nWorkload attempts: {}\n", summary.accepted_changes, summary.accepted_workloads, summary.model_trials, summary.workload_attempts);
+        for (status, count) in &summary.trial_outcomes {
+            text.push_str(&format!("Trials ({status}): {count}\n"));
+        }
+        if let Some(model) = &self.model_usage {
+            text.push_str(&format!(
+                "Model requests: {} ({} failed or stopped)\n",
+                model.requests, model.failed_requests
+            ));
+            text.push_str(&format!(
+                "Model request time: {:.1} s\n",
+                model.elapsed_ms as f64 / 1000.0
+            ));
+            text.push_str(&format!(
+                "Time to start {} model servers: {:.1} s\n",
+                model.server_starts,
+                model.startup_ms as f64 / 1000.0
+            ));
+            text.push_str(&format!(
+                "Requests with server times: {} ({:.1} s to process input, {:.1} s to generate output)\n",
+                model.requests_with_server_timings, model.prompt_ms / 1000.0, model.generation_ms / 1000.0
+            ));
+            text.push_str(&format!(
+                "Requests with token counts: {} ({} input tokens, {} output tokens)\n",
+                model.requests_with_token_counts, model.input_tokens, model.output_tokens
+            ));
+        }
+        if !self.phase_millis.is_empty() {
+            text.push_str("\nApproximate time by campaign phase\n");
+            for (phase, millis) in &self.phase_millis {
+                text.push_str(&format!("  {phase}: {:.1} s\n", *millis as f64 / 1000.0));
+            }
+        }
+        text
     }
 
     pub fn save(&self, directory: &Path) -> Result<()> {
@@ -274,6 +330,8 @@ impl CampaignReport {
                     trial.reason.as_deref().unwrap_or("checks passed")
                 )?;
                 if trial.status == "accepted" {
+                    writeln!(text, "  File: {}", trial.file)?;
+                    writeln!(text, "  Workload: {} :: {}", trial.harness, trial.test_name)?;
                     writeln!(
                         text,
                         "  Instructions: {} -> {}",
@@ -358,30 +416,25 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
         builder::resolve_package_with(&night.execution, &dest, config.package.as_deref()).await?;
     let editable_files = editable_workload_files(&package);
     let mut attempted = BTreeSet::new();
-    let mut workload_attempts = 0;
-    let mut measure_first = true;
     let mut required_workloads = BTreeSet::new();
+    let mut error_passes: BTreeMap<(String, String), usize> = BTreeMap::new();
+    let mut error_base = String::new();
     while !options.stop.load(Ordering::SeqCst) {
         let config = RepoConfig::load(&dest)?;
         let base = worktree::head_sha(&dest).await?;
-        let mut measurement = RunOptions::manual(options.stop.clone());
-        measurement.measurement_only = true;
-        measurement.campaign_report = options.campaign_report.clone();
-        measurement.require_all_tests = true;
-        let mut pass_options = if measure_first {
-            measurement
-        } else {
-            options.clone()
-        };
-        pass_options.required_workloads = required_workloads.iter().cloned().collect();
-        tracing::info!(
-            "{}",
-            if measure_first {
-                "Measure workload coverage"
-            } else {
-                "Check optimization candidates"
-            }
+        let mut pass_options = options.clone();
+        if base != error_base {
+            error_passes.clear();
+            error_base.clone_from(&base);
+        }
+        pass_options.deferred_functions.extend(
+            error_passes
+                .iter()
+                .filter(|(_, count)| **count >= 2)
+                .map(|(function, _)| function.clone()),
         );
+        pass_options.required_workloads = required_workloads.iter().cloned().collect();
+        tracing::info!("Measure workloads and check optimization candidates");
         let previous = night.db.latest_run(repo.id).await?.map(|run| run.id);
         let pass_result = night
             .run_worktree(repo, &pass_options, &dest, &config, &base)
@@ -401,6 +454,15 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
         }
         let changed = !commits.is_empty();
         let had_trials = !trials.is_empty();
+        for trial in trials.iter().filter(|trial| trial.status == "error") {
+            let count = error_passes
+                .entry((trial.file.clone(), trial.symbol.clone()))
+                .or_default();
+            *count += 1;
+            if *count == 2 {
+                tracing::warn!(file = %trial.file, function = %trial.symbol, "Defer function after two trial errors on this commit");
+            }
+        }
         let baselines = night.db.baselines_for_run(run_id).await?;
         required_workloads.extend(
             baselines
@@ -410,7 +472,7 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
         );
         report.passes.push(OptimizationPass {
             run_id,
-            measurement_only: measure_first,
+            measurement_only: pass_options.measurement_only,
             status: run.status,
             error: run.error,
             baselines,
@@ -419,93 +481,77 @@ pub async fn run<M: Measurer, I: Inferencer, H: HostCheck>(
         });
         report.save(directory)?;
         pass_result?;
-        if !measure_first {
-            workload_attempts = 0;
-        }
         if options.stop.load(Ordering::SeqCst) {
             break;
         }
         if changed {
-            measure_first = true;
-            continue;
-        }
-        if measure_first
-            && crate::evidence::has_pending(
-                &night.config.data_dir().join("proposals"),
-                &serde_json::json!({
-                    "version": crate::evidence::PROPOSAL_VERSION, "repository": repo.id, "base": worktree::head_sha(&dest).await?,
-                    "target": night.execution.target().triple(), "repository_config": config,
-                    "goal": night.config.optimization, "gate": night.config.gate,
-                }),
-            )?
-        {
-            tracing::info!("Check a saved proposal before new workload requests");
-            measure_first = false;
             continue;
         }
         let mut functions = analysis::inventory(&dest, &config.protected_paths).await?;
         if let Some(coverage) = night.db.coverage_for_run(run_id).await? {
             coverage.apply(&mut functions);
         }
-        let selected = select_workload(&dest, functions, &attempted, &editable_files);
-        let Some(function) = selected else {
-            if measure_first {
-                measure_first = false;
+        let mut workload_attempts = 0;
+        for function in workload_candidates(&dest, functions, &editable_files) {
+            if options.stop.load(Ordering::SeqCst) {
+                break;
+            }
+            if !attempted.insert((function.file.clone(), function.function.clone())) {
                 continue;
             }
-            if had_trials {
-                continue;
+            let output = directory.join(format!("workload-{}", report.workloads.len() + 1));
+            let mut attempt = WorkloadAttempt {
+                file: function.file.clone(),
+                function: function.function.clone(),
+                status: "rejected".into(),
+                reason: None,
+                commit: None,
+                run_id: None,
+                tests: Vec::new(),
+            };
+            let result = add_workload(
+                night,
+                repo,
+                options,
+                &dest,
+                &config,
+                &function,
+                &output,
+                &mut attempt,
+            )
+            .await;
+            if let Err(error) = result {
+                tracing::warn!(file = %function.file, function = %function.function, "workload rejected: {error:#}");
+                attempt.reason = Some(format!("{error:#}"));
+                if options.stop.load(Ordering::SeqCst) {
+                    attempt.status = "incomplete".into();
+                }
             }
+            let accepted = attempt.status == "accepted";
+            if accepted {
+                required_workloads.extend(attempt.tests.iter().cloned());
+            }
+            report.workloads.push(attempt);
+            report.save(directory)?;
+            workload_attempts += 1;
+            if accepted || workload_attempts >= WORKLOADS_BEFORE_OPTIMIZATION {
+                break;
+            }
+        }
+        if workload_attempts == 0 && !had_trials && !options.stop.load(Ordering::SeqCst) {
             report.status = "exhausted".into();
             return Ok(());
-        };
-        attempted.insert((function.file.clone(), function.function.clone()));
-        let output = directory.join(format!("workload-{}", report.workloads.len() + 1));
-        let mut attempt = WorkloadAttempt {
-            file: function.file.clone(),
-            function: function.function.clone(),
-            status: "rejected".into(),
-            reason: None,
-            commit: None,
-            run_id: None,
-            tests: Vec::new(),
-        };
-        let result = add_workload(
-            night,
-            repo,
-            options,
-            &dest,
-            &config,
-            &function,
-            &output,
-            &mut attempt,
-        )
-        .await;
-        if let Err(error) = result {
-            tracing::warn!(file = %function.file, function = %function.function, "workload rejected: {error:#}");
-            attempt.reason = Some(format!("{error:#}"));
-            if options.stop.load(Ordering::SeqCst) {
-                attempt.status = "incomplete".into();
-            }
         }
-        if attempt.status == "accepted" {
-            required_workloads.extend(attempt.tests.iter().cloned());
-        }
-        report.workloads.push(attempt);
-        report.save(directory)?;
-        workload_attempts += 1;
-        measure_first = workload_attempts < WORKLOADS_BEFORE_OPTIMIZATION;
     }
     report.status = "stopped".into();
     Ok(())
 }
 
-fn select_workload(
-    root: &Path,
+fn workload_candidates<'a>(
+    root: &'a Path,
     mut functions: Vec<FunctionReport>,
-    attempted: &BTreeSet<(String, String)>,
-    editable_files: &HashSet<PathBuf>,
-) -> Option<FunctionReport> {
+    editable_files: &'a HashSet<PathBuf>,
+) -> impl Iterator<Item = FunctionReport> + 'a {
     functions.sort_by_key(|function| {
         (
             std::cmp::Reverse(function.analysis.memory_sites() + function.analysis.max_loop_depth),
@@ -513,11 +559,10 @@ fn select_workload(
             function.line_start,
         )
     });
-    functions.into_iter().find(|function| {
+    functions.into_iter().filter(move |function| {
         function.coverage != CoverageState::Ready
             && !function.protected
             && !function.analysis.is_test
-            && !attempted.contains(&(function.file.clone(), function.function.clone()))
             && root
                 .join(&function.file)
                 .canonicalize()
@@ -549,7 +594,7 @@ async fn add_workload<M: Measurer, I: Inferencer, H: HostCheck>(
     output: &Path,
     attempt: &mut WorkloadAttempt,
 ) -> Result<()> {
-    let instructions = "Create a fixed performance workload and exact behavior tests. The campaign will check and accept the workload without prior user review. Use a new module name. Keep runtime inputs and loop counts fixed. Select enough work to exceed the instruction floor. State sources for expected results and limits for morning review.";
+    let instructions = format!("The minimum is {} guest instructions for the full workload. Create a fixed performance workload and exact behavior tests. The campaign will check and accept the workload without prior user review. Use a new module name. Keep runtime inputs and loop counts fixed. Select enough work to exceed the instruction floor. State sources for expected results and limits for morning review.", night.config.gate.min_insn_delta);
     let result = add_workload_once(
         night,
         repo,
@@ -559,20 +604,27 @@ async fn add_workload<M: Measurer, I: Inferencer, H: HostCheck>(
         function,
         output,
         attempt,
-        instructions,
+        &instructions,
     )
     .await;
     let Err(error) = result else {
         return Ok(());
     };
-    let repairable = output.join("draft-error.txt").exists()
+    let too_small = error.is::<SmallWorkload>();
+    let repairable = too_small
+        || output.join("draft-error.txt").exists()
         || error.to_string() == "the workload failed the package test check";
     if options.stop.load(Ordering::SeqCst) || !output.join("added.rs").exists() || !repairable {
         return Err(error);
     }
     let added = std::fs::read_to_string(output.join("added.rs"))?;
     let check = std::fs::read_to_string(output.join("check.txt")).unwrap_or_default();
-    let repair = format!("{instructions}\nReplace the failed draft below. Use the original production source as the base. Return a complete new test module. Keep test inputs, expected results, assertions, and loop bounds. Correct build or draft structure errors. Do not weaken the tests.\nFailed draft:\n{added}\nFailure:\n{error:#}\nTool output:\n{}", crate::hashutil::last_lines(&check, 80));
+    let correction = if too_small {
+        "Increase the fixed loop count for the measured workload. Keep all inputs, expected results, and assertions."
+    } else {
+        "Keep test inputs, expected results, assertions, and loop bounds. Correct the build or draft errors."
+    };
+    let repair = format!("{instructions}\nReplace the failed draft below. Use the original production source as the base. Return a complete new test module. {correction} Do not weaken the tests.\nFailed draft:\n{added}\nFailure:\n{error:#}\nTool output:\n{}", crate::hashutil::repair_output(&check));
     tracing::info!(file = %function.file, function = %function.function, "Repair a workload");
     attempt.tests.clear();
     attempt.run_id = None;
@@ -649,6 +701,7 @@ async fn add_workload_once<M: Measurer, I: Inferencer, H: HostCheck>(
         !options.stop.load(Ordering::SeqCst),
         "campaign stop requested"
     );
+    night.phase("checking", &function.function).await;
     let stage = night
         .config
         .data_dir()
@@ -798,6 +851,25 @@ fn add_test_selection(root: &Path, tests: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests;
 
+#[derive(Debug)]
+struct SmallWorkload {
+    test: String,
+    instructions: u64,
+    minimum: u64,
+}
+
+impl std::fmt::Display for SmallWorkload {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "The selected function ran in {}. The test used {} instructions. The minimum is {}.",
+            self.test, self.instructions, self.minimum
+        )
+    }
+}
+
+impl std::error::Error for SmallWorkload {}
+
 fn validate_evidence(
     baselines: &[TestBaseline],
     coverage: &CoverageReport,
@@ -823,9 +895,36 @@ fn validate_evidence(
         .functions
         .iter()
         .find(|saved| saved.file == function.file && saved.function == function.function);
-    ensure!(mapped.is_some_and(|saved| saved.workloads.iter().any(|workload| {
-        workload.state == CoverageState::Ready && workload.function_instructions > 0
-            && tests.contains(&format!("{}::{}", workload.harness, workload.test))
-    })), "the new workload did not produce stable measured execution of the selected function above the instruction floor");
-    Ok(())
+    let workloads = mapped
+        .into_iter()
+        .flat_map(|saved| &saved.workloads)
+        .filter(|workload| {
+            workload.function_instructions > 0
+                && tests.contains(&format!("{}::{}", workload.harness, workload.test))
+        });
+    let mut largest = None;
+    for workload in workloads {
+        if workload.state == CoverageState::Ready {
+            return Ok(());
+        }
+        if workload.state == CoverageState::InsufficientWork
+            && largest.is_none_or(|count: &crate::coverage::WorkloadEvidence| {
+                count.instructions < workload.instructions
+            })
+        {
+            largest = Some(workload);
+        }
+    }
+    if let Some(workload) = largest {
+        return Err(SmallWorkload {
+            test: format!("{}::{}", workload.harness, workload.test),
+            instructions: workload.instructions,
+            minimum: coverage.min_instructions,
+        }
+        .into());
+    }
+    bail!(
+        "No stable measurement mapped instructions to {} in the new tests.",
+        function.function
+    )
 }

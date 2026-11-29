@@ -117,7 +117,6 @@ impl Inferencer for LlamaManager {
     ) -> Result<Completion> {
         let server = lockfile::server_path(&self.data_dir);
         let gguf = lockfile::gguf_path(self.quant);
-        ensure_gguf_fits(&gguf)?;
         complete_with(&server, &gguf, messages, cancel, output).await
     }
 }
@@ -140,7 +139,6 @@ impl Inferencer for LlamaEndpoint {
         cancel: &AtomicBool,
         output: &std::path::Path,
     ) -> Result<Completion> {
-        ensure_gguf_fits(&self.gguf)?;
         complete_with(&self.server, &self.gguf, messages, cancel, output).await
     }
 }
@@ -155,7 +153,22 @@ async fn complete_with(
     if cancel.load(Ordering::SeqCst) {
         bail!("inference cancelled");
     }
-    oneshot(server, gguf, messages, cancel, output).await
+    let start = std::time::Instant::now();
+    let mut startup_ms = None;
+    let result = async {
+        ensure_gguf_fits(gguf)?;
+        oneshot(server, gguf, messages, cancel, output, &mut startup_ms).await
+    }
+    .await;
+    crate::evidence::write_json(
+        &output.join("timing.json"),
+        &json!({
+            "elapsed_ms": start.elapsed().as_millis() as u64,
+            "startup_ms": startup_ms,
+            "error": result.as_ref().err().map(ToString::to_string),
+        }),
+    )?;
+    result
 }
 
 fn ensure_gguf_fits(gguf: &Path) -> Result<()> {
@@ -178,7 +191,9 @@ async fn oneshot(
     messages: &[ChatMessage],
     cancel: &AtomicBool,
     output: &Path,
+    startup_ms: &mut Option<u64>,
 ) -> Result<Completion> {
+    let start = std::time::Instant::now();
     let port = ephemeral_port()?;
     let threads = physical_cores().saturating_sub(1).max(1);
     std::fs::create_dir_all(output)?;
@@ -208,6 +223,7 @@ async fn oneshot(
         let _ = child.wait().await;
         bail!("{err}\n{}", log_tail(&log_path));
     }
+    *startup_ms = Some(start.elapsed().as_millis() as u64);
     let result = chat(&base, messages, cancel, output).await;
     stop_server(pid, &mut child).await;
     let result = result.map_err(|error| anyhow::anyhow!("{error:#}\n{}", log_tail(&log_path)));
@@ -342,6 +358,7 @@ struct ChatStream {
     content: String,
     reasoning: String,
     usage: serde_json::Value,
+    timings: serde_json::Value,
     finish_reason: Option<String>,
 }
 
@@ -355,6 +372,9 @@ impl ChatStream {
             return Ok(());
         }
         let event: serde_json::Value = serde_json::from_str(data)?;
+        if !event["timings"].is_null() {
+            self.timings = event["timings"].clone();
+        }
         if !event["usage"].is_null() {
             self.usage = event["usage"].clone();
         }

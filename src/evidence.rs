@@ -65,8 +65,16 @@ pub fn stage(directory: &Path, stage: &str, completion: Option<&Completion>) -> 
 }
 
 pub fn has_pending(parent: &Path, filter: &serde_json::Value) -> Result<bool> {
+    Ok(!pending_contexts(parent, filter)?.is_empty())
+}
+
+pub(crate) fn pending_contexts(
+    parent: &Path,
+    filter: &serde_json::Value,
+) -> Result<Vec<serde_json::Value>> {
+    let mut matches = Vec::new();
     if !parent.exists() {
-        return Ok(false);
+        return Ok(matches);
     }
     for entry in std::fs::read_dir(parent)? {
         let directory = entry?.path();
@@ -85,10 +93,10 @@ pub fn has_pending(parent: &Path, filter: &serde_json::Value) -> Result<bool> {
             .all(|(key, value)| context.get(key) == Some(value))
             && Proposal::pending(&directory)?.is_some()
         {
-            return Ok(true);
+            matches.push(context);
         }
     }
-    Ok(false)
+    Ok(matches)
 }
 
 #[cfg(test)]

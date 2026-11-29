@@ -47,9 +47,40 @@ pub fn last_lines(text: &str, n: usize) -> String {
     lines[start..].join("\n")
 }
 
+/// Keep the first failure and the end of the command output.
+pub fn repair_output(output: &str) -> String {
+    let lines: Vec<_> = output.lines().collect();
+    let tail = lines.len().saturating_sub(80);
+    let failure = lines.iter().position(|line| {
+        let line = line.trim_start();
+        line.starts_with("error:") || line.starts_with("error[") || line.contains(" panicked at ")
+    });
+    let mut excerpt = String::new();
+    if let Some(first) = failure.filter(|line| *line < tail) {
+        let detail = lines[first..tail.min(first + 30)].join("\n");
+        excerpt.push_str(&detail[..detail.floor_char_boundary(4000.min(detail.len()))]);
+        excerpt.push_str("\n...\n");
+    }
+    excerpt.push_str(&tail_str(&lines[tail..].join("\n"), 4000));
+    excerpt
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn repair_keeps_an_early_error_and_the_final_result() {
+        let output = format!(
+            "warning\nerror[E0425]: missing function\n  --> src/lib.rs:5\n{}final failure",
+            "warning\n".repeat(160)
+        );
+        let excerpt = repair_output(&output);
+        assert!(excerpt.contains("error[E0425]"));
+        assert!(excerpt.contains("src/lib.rs:5"));
+        assert!(excerpt.ends_with("final failure"));
+        assert!(excerpt.len() < output.len());
+    }
 
     #[test]
     fn hashes_known_vector() {

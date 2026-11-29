@@ -96,6 +96,10 @@ pub fn messages(file: &str, function: &str, source: &str, instructions: &str) ->
     } else {
         (source.to_owned(), Vec::new())
     };
+    let module_name = (1..)
+        .map(|i| format!("noctum_workload_{i}"))
+        .find(|name| !source.contains(name))
+        .expect("available module name");
     vec![
         ChatMessage {
             role: "system".into(),
@@ -105,7 +109,7 @@ pub fn messages(file: &str, function: &str, source: &str, instructions: &str) ->
         ChatMessage {
             role: "user".into(),
             content: format!(
-                "File: {file}\nFunction: {function}\nUser notes:\n{instructions}\n\n{}\nRequired source:\n```rust\n{required}\n```\n\nRequired file context:\n{}",
+                "File: {file}\nFunction: {function}\nUse {module_name} for the new test module.\nUser notes:\n{instructions}\n\n{}\nRequired source:\n```rust\n{required}\n```\n\nRequired file context:\n{}",
                 BoundaryCases::for_function(source, function).checklist(), context::local(source, function)
             ),
             context,

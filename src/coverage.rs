@@ -152,16 +152,20 @@ impl CoverageReport {
     }
 
     pub fn apply(&self, functions: &mut [FunctionReport]) {
+        let by_function: HashMap<_, _> = self
+            .functions
+            .iter()
+            .rev()
+            .map(|saved| ((saved.file.as_str(), saved.function.as_str()), saved))
+            .collect();
         for function in functions {
             function.coverage = if self.mapped_workloads == 0 {
                 CoverageState::Unknown
             } else {
                 CoverageState::NoMeasuredExecution
             };
-            if let Some(saved) = self
-                .functions
-                .iter()
-                .find(|f| f.file == function.file && f.function == function.function)
+            if let Some(saved) =
+                by_function.get(&(function.file.as_str(), function.function.as_str()))
             {
                 function.workloads = saved.workloads.clone();
                 // Prefer a usable workload. Keep all other results for review.

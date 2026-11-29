@@ -106,6 +106,7 @@ async fn repair_uses_the_original_source_as_its_base() {
     .with_execution(crate::runtime::Execution::Local);
     let original_hot = "pub fn hot() -> u32 { 1 }";
     let pick = Pick {
+        saved_proposal: false,
         hot: HotFunction {
             name: "hot".into(),
             file: "src/lib.rs".into(),
