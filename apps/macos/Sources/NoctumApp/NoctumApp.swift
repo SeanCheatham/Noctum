@@ -36,6 +36,7 @@ enum Workspace: String, CaseIterable, Identifiable {
 struct WorkspaceView: View {
     @Bindable var model: AppModel
     @State private var workspace = Workspace.campaigns
+    @State private var launchRepository: Repository?
 
     var body: some View {
         NavigationSplitView {
@@ -148,15 +149,20 @@ struct WorkspaceView: View {
                         .keyboardShortcut("r", modifiers: .command)
                         .help("Refresh results (⌘R)")
                         .disabled(model.loading)
-                    Button("Run repository", systemImage: "play.fill") { Task { await model.run(all: false) } }
+                    Button("Run repository", systemImage: "play.fill") { launchRepository = model.repository }
                         .disabled(model.active || model.sending || model.status == nil || model.repository?.enabled != true)
                     Menu {
-                        Button("Run all enabled repositories") { Task { await model.run(all: true) } }
+                        Button("Run all enabled repositories") { Task { await model.run(CampaignRunRequest()) } }
                     } label: { Image(systemName: "ellipsis.circle") }
                         .disabled(model.active || model.sending || model.status == nil || !model.repositories.contains { $0.enabled })
                     Button(model.stopping ? "Stopping…" : "Stop campaign", systemImage: "stop.fill") { Task { await model.stop() } }
                         .disabled(!model.active || model.sending || model.stopping)
                 }
+            }
+        }
+        .sheet(item: $launchRepository) { repository in
+            CampaignLaunchSheet(repository: repository) { request in
+                Task { await model.run(request) }
             }
         }
         .task {

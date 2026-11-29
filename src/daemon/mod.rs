@@ -13,11 +13,22 @@ use crate::config::Config;
 use crate::db::Database;
 use crate::orchestrator::RunOptions;
 
+pub enum RunLimit {
+    OnePass,
+    UntilStopped,
+    Until(tokio::time::Instant),
+}
+
+struct ManualCampaign {
+    repository: Option<PathBuf>,
+    limit: RunLimit,
+}
+
 #[derive(Clone)]
 pub struct DaemonHandle {
     stop: Arc<AtomicBool>,
     campaign: Arc<CampaignControl>,
-    trigger: mpsc::Sender<Option<PathBuf>>,
+    trigger: mpsc::Sender<ManualCampaign>,
 }
 
 impl DaemonHandle {
@@ -49,10 +60,21 @@ impl DaemonHandle {
     }
 
     pub fn trigger(&self, repo: Option<PathBuf>) -> Result<()> {
+        self.trigger_campaign(repo, RunLimit::OnePass)
+    }
+
+    pub fn trigger_campaign(&self, repo: Option<PathBuf>, limit: RunLimit) -> Result<()> {
         if !self.campaign.begin(&self.stop, repo.clone()) {
             anyhow::bail!("a campaign is active or the daemon is stopping");
         }
-        if self.trigger.try_send(repo).is_err() {
+        if self
+            .trigger
+            .try_send(ManualCampaign {
+                repository: repo,
+                limit,
+            })
+            .is_err()
+        {
             self.campaign.finish();
             anyhow::bail!("the daemon cannot start a campaign");
         }
@@ -65,7 +87,7 @@ pub struct Daemon {
     config: Arc<RwLock<Config>>,
     stop: Arc<AtomicBool>,
     campaign: Arc<CampaignControl>,
-    trigger: mpsc::Receiver<Option<PathBuf>>,
+    trigger: mpsc::Receiver<ManualCampaign>,
 }
 
 impl Daemon {
@@ -102,15 +124,15 @@ impl Daemon {
                 if ran_window.as_deref() != Some(key.as_str())
                     && self.campaign.begin(&self.stop, None)
                 {
-                    self.pass(false, None).await;
+                    self.run_campaign(false, None, RunLimit::OnePass).await;
                     ran_window = Some(key);
                 }
             }
             let interval = Duration::from_secs(config.schedule.check_interval_seconds.max(1));
             tokio::select! {
                 _ = tokio::time::sleep(interval) => {}
-                Some(repo) = self.trigger.recv() => {
-                    self.pass(true, repo).await;
+                Some(request) = self.trigger.recv() => {
+                    self.run_campaign(true, request.repository, request.limit).await;
                 }
                 _ = wait_stop(&self.stop) => break,
             }
@@ -118,7 +140,39 @@ impl Daemon {
         let _ = self.db.set_daemon("idle", "idle", None).await;
     }
 
-    async fn pass(&self, ignore_window: bool, only_repo: Option<PathBuf>) {
+    async fn run_campaign(&self, ignore_window: bool, repo: Option<PathBuf>, limit: RunLimit) {
+        let passes = async {
+            while !self.campaign.cancel.load(Ordering::SeqCst) {
+                if let Err(err) = self.pass(ignore_window, repo.clone()).await {
+                    tracing::error!("night pass failed: {err}");
+                    break;
+                }
+                if matches!(limit, RunLimit::OnePass) {
+                    break;
+                }
+                tokio::select! {
+                    _ = wait_stop(&self.campaign.cancel) => break,
+                    _ = tokio::time::sleep(Duration::from_secs(1)) => {}
+                }
+            }
+        };
+        tokio::pin!(passes);
+        if let RunLimit::Until(deadline) = limit {
+            tokio::select! {
+                biased;
+                _ = tokio::time::sleep_until(deadline) => {
+                    self.campaign.cancel.store(true, Ordering::SeqCst);
+                    passes.await;
+                }
+                _ = &mut passes => {}
+            }
+        } else {
+            passes.await;
+        }
+        self.campaign.finish();
+    }
+
+    async fn pass(&self, ignore_window: bool, only_repo: Option<PathBuf>) -> Result<()> {
         let config = self.config.read().await.clone();
         let opts = RunOptions {
             ignore_window,
@@ -134,12 +188,7 @@ impl Daemon {
             campaign_report: None,
             retry: false,
         };
-        if !self.campaign.cancel.load(Ordering::SeqCst) {
-            if let Err(err) = crate::runtime::run_pass(self.db.clone(), config, opts).await {
-                tracing::error!("night pass failed: {err}");
-            }
-        }
-        self.campaign.finish();
+        crate::runtime::run_pass(self.db.clone(), config, opts).await
     }
 }
 
@@ -194,6 +243,45 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn repeated_passes_stop_at_the_deadline_or_on_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = Database::new(&dir.path().join("perf.db")).await.unwrap();
+        db.run_migrations().await.unwrap();
+        let config = Config {
+            data_dir: Some(dir.path().into()),
+            ..Config::default()
+        };
+        let (daemon, handle) = Daemon::new(db, Arc::new(RwLock::new(config)));
+
+        let deadline = tokio::time::Instant::now() + Duration::from_millis(50);
+        assert!(daemon.campaign.begin(&daemon.stop, None));
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            daemon.run_campaign(true, None, RunLimit::Until(deadline)),
+        )
+        .await
+        .unwrap();
+        assert!(tokio::time::Instant::now() >= deadline);
+        assert!(daemon.campaign.cancel.load(Ordering::SeqCst));
+        assert!(!handle.campaign_active());
+
+        assert!(daemon.campaign.begin(&daemon.stop, None));
+        let campaign = daemon.run_campaign(true, None, RunLimit::UntilStopped);
+        tokio::pin!(campaign);
+        assert!(
+            tokio::time::timeout(Duration::from_millis(100), &mut campaign)
+                .await
+                .is_err()
+        );
+        assert!(!handle.activity().unwrap().stop_requested);
+        handle.cancel_campaign();
+        tokio::time::timeout(Duration::from_secs(5), campaign)
+            .await
+            .unwrap();
+        assert!(!handle.campaign_active());
+    }
+
+    #[tokio::test]
     async fn cancelled_campaign_does_not_stop_the_daemon() {
         let dir = tempfile::tempdir().unwrap();
         let db = Database::new(&dir.path().join("perf.db")).await.unwrap();
@@ -221,7 +309,7 @@ mod tests {
         assert!(daemon.campaign.cancel.load(Ordering::SeqCst));
         assert!(!daemon.stop.load(Ordering::SeqCst));
         daemon.trigger.recv().await.unwrap();
-        daemon.pass(true, None).await;
+        daemon.run_campaign(true, None, RunLimit::OnePass).await;
         assert!(!handle.campaign_active());
         assert!(handle.activity().is_none());
         handle.trigger(None).unwrap();

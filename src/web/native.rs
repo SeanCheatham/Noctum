@@ -277,12 +277,29 @@ pub async fn candidate_source(
 #[serde(deny_unknown_fields)]
 pub struct RunRequest {
     repository_id: Option<i64>,
+    duration_seconds: Option<u64>,
+    #[serde(default)]
+    until_stopped: bool,
 }
 
 pub async fn run(
     State(state): State<Arc<AppState>>,
     Json(request): Json<RunRequest>,
 ) -> Result<StatusCode, ApiError> {
+    use crate::daemon::RunLimit;
+    let limit = match (request.duration_seconds, request.until_stopped) {
+        (None, false) => RunLimit::OnePass,
+        (None, true) => RunLimit::UntilStopped,
+        (Some(seconds @ 1..=31_536_000), false) => {
+            RunLimit::Until(tokio::time::Instant::now() + std::time::Duration::from_secs(seconds))
+        }
+        _ => {
+            return Err(ApiError(
+                StatusCode::BAD_REQUEST,
+                "Select one duration from one second to 365 days, or run until stopped.".into(),
+            ))
+        }
+    };
     let path = if let Some(id) = request.repository_id {
         let repo = state
             .db
@@ -307,7 +324,7 @@ pub async fn run(
     };
     state
         .daemon
-        .trigger(path)
+        .trigger_campaign(path, limit)
         .map_err(|error| ApiError(StatusCode::CONFLICT, error.to_string()))?;
     Ok(StatusCode::ACCEPTED)
 }
@@ -642,9 +659,23 @@ mod tests {
             post("/api/stop").send().await.unwrap().status(),
             StatusCode::UNSUPPORTED_MEDIA_TYPE
         );
+        for options in [
+            serde_json::json!({"duration_seconds": 0}),
+            serde_json::json!({"duration_seconds": 60, "until_stopped": true}),
+        ] {
+            assert_eq!(
+                post("/api/run")
+                    .json(&options)
+                    .send()
+                    .await
+                    .unwrap()
+                    .status(),
+                StatusCode::BAD_REQUEST
+            );
+        }
         assert_eq!(
             post("/api/run")
-                .json(&serde_json::json!({"repository_id": repo}))
+                .json(&serde_json::json!({"repository_id": repo, "duration_seconds": 60}))
                 .send()
                 .await
                 .unwrap()

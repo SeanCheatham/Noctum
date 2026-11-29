@@ -153,6 +153,18 @@ struct APIError: LocalizedError {
     var errorDescription: String? { message }
 }
 
+struct CampaignRunRequest: Encodable {
+    var repositoryID: Int64?
+    var durationSeconds: Int?
+    var untilStopped: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case repositoryID = "repository_id"
+        case durationSeconds = "duration_seconds"
+        case untilStopped = "until_stopped"
+    }
+}
+
 struct NoctumAPI: Sendable {
     let baseURL: URL
 
@@ -172,8 +184,8 @@ struct NoctumAPI: Sendable {
         return try decoder.decode(T.self, from: data)
     }
 
-    func post(_ path: String, body: [String: Int64] = [:]) async throws {
-        _ = try await request(path, body: JSONSerialization.data(withJSONObject: body))
+    func post(_ path: String, body: some Encodable = [String: Int]()) async throws {
+        _ = try await request(path, body: JSONEncoder().encode(body))
     }
 
     private func request(_ path: String, body: Data? = nil) async throws -> Data {

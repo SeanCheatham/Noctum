@@ -192,15 +192,13 @@ final class AppModel {
         fileError = nil
     }
 
-    func run(all: Bool) async {
+    func run(_ request: CampaignRunRequest) async {
         guard !sending else { return }
         sending = true
         defer { sending = false }
         do {
             let api = try NoctumAPI(address: address)
-            if all { try await api.post("api/run") }
-            else if let id = repositoryID { try await api.post("api/run", body: ["repository_id": id]) }
-            else { return }
+            try await api.post("api/run", body: request)
             notice = "Campaign queued."
             actionError = nil
             await refresh()
