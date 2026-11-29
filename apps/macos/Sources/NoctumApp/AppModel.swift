@@ -30,7 +30,15 @@ final class AppModel {
     var treeError: String?
     var filesLoading = false
     private var generation = 0
-    private let daemon = DaemonLauncher()
+    private let daemon: DaemonLauncher
+    private var allowAutomaticStart = true
+    var daemonStopped = false
+    var daemonOperation: String?
+    var daemonError: String?
+
+    init(daemon: DaemonLauncher = DaemonLauncher()) {
+        self.daemon = daemon
+    }
 
     var repository: Repository? { repositories.first { $0.id == repositoryID } }
     var candidate: Candidate? { report?.candidates.first { $0.id == candidateID } }
@@ -46,16 +54,26 @@ final class AppModel {
     private var stopRequested = false
 
     func refresh() async {
-        guard !loading else { return }
+        guard !loading, daemonOperation == nil else { return }
         loading = true
         defer { loading = false }
+        await refreshData()
+    }
+
+    private func refreshData() async {
         let address = address
         let selectedID = repositoryID
         do {
             let api = try NoctumAPI(address: address)
-            let newStatus = try await daemon.connect { try await api.get("api/status") }
+            let newStatus: DaemonStatus
+            if allowAutomaticStart {
+                newStatus = try await daemon.connect { try await api.get("api/status") }
+            } else {
+                newStatus = try await api.get("api/status")
+            }
             let newRepositories: [Repository] = try await api.get("api/repositories")
             guard self.address == address else { return }
+            daemonStopped = false
             self.status = newStatus
             if !newStatus.campaignActive { stopRequested = false }
             self.repositories = newRepositories
@@ -67,7 +85,8 @@ final class AppModel {
             if selectedID == repositoryID { await loadReport() }
         } catch {
             guard self.address == address, !Task.isCancelled else { return }
-            connectionError = "Cannot connect to Noctum. \(error.localizedDescription)"
+            daemonStopped = !allowAutomaticStart && (error as? URLError)?.code == .cannotConnectToHost
+            connectionError = daemonStopped ? nil : "Cannot connect to Noctum. \(error.localizedDescription)"
             status = nil
             report = nil
             source = nil
@@ -193,7 +212,7 @@ final class AppModel {
     }
 
     func run(_ request: CampaignRunRequest) async {
-        guard !sending else { return }
+        guard !sending, daemonOperation == nil else { return }
         sending = true
         defer { sending = false }
         do {
@@ -206,7 +225,7 @@ final class AppModel {
     }
 
     func stop() async {
-        guard !sending else { return }
+        guard !sending, daemonOperation == nil else { return }
         sending = true
         defer { sending = false }
         do {
@@ -218,7 +237,45 @@ final class AppModel {
         } catch { actionError = error.localizedDescription }
     }
 
+    enum DaemonCommand { case start, stop, restart }
+
+    func controlDaemon(_ command: DaemonCommand) async {
+        guard daemonOperation == nil, !loading, !sending else { return }
+        daemonError = nil
+        defer { daemonOperation = nil }
+        do {
+            let api = try NoctumAPI(address: address)
+            if command != .start {
+                daemonOperation = command == .restart ? "Restarting daemon" : "Stopping daemon"
+                allowAutomaticStart = false
+                try await api.post("api/daemon/stop")
+                try await daemon.waitForStop { try await api.get("api/status") }
+                daemonStopped = true
+                status = nil
+                report = nil
+                repositoryID = nil
+                repositories = []
+                lastUpdated = nil
+                connectionError = nil
+                notice = nil
+            }
+            if command != .stop {
+                daemonOperation = "Starting daemon"
+                daemonStopped = false
+                allowAutomaticStart = true
+                daemon.retry()
+                await refreshData()
+            }
+        } catch {
+            daemonError = error.localizedDescription
+        }
+    }
+
     func connect() async {
+        guard daemonOperation == nil, !loading else { return }
+        daemonError = nil
+        allowAutomaticStart = true
+        daemonStopped = false
         daemon.retry()
         clearFiles()
         report = nil

@@ -38,6 +38,14 @@ struct WorkspaceView: View {
     @State private var workspace = Workspace.campaigns
     @State private var launchRepository: Repository?
 
+    private var statusText: String {
+        if let operation = model.daemonOperation { return operation }
+        if model.daemonStopped { return "Daemon stopped" }
+        if model.stopping { return "Stopping" }
+        return model.status?.phase.replacingOccurrences(of: "_", with: " ").capitalized
+            ?? (model.loading ? "Connecting" : "Disconnected")
+    }
+
     var body: some View {
         NavigationSplitView {
             VStack(alignment: .leading, spacing: 0) {
@@ -69,8 +77,7 @@ struct WorkspaceView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Circle().fill(model.status == nil ? Color.orange : Color.green).frame(width: 7, height: 7)
-                        Text(model.stopping ? "Stopping" : model.status?.phase.replacingOccurrences(of: "_", with: " ").capitalized
-                             ?? (model.loading ? "Connecting" : "Disconnected"))
+                        Text(statusText)
                         Spacer()
                         if model.loading { ProgressView().controlSize(.mini) }
                     }
@@ -81,6 +88,15 @@ struct WorkspaceView: View {
                             .font(.caption2).foregroundStyle(.secondary)
                             .help("The app checks for updates every three seconds.")
                     }
+                    Menu("Daemon") {
+                        Button("Start daemon") { Task { await model.controlDaemon(.start) } }
+                            .disabled(model.status != nil)
+                        Button("Stop daemon") { Task { await model.controlDaemon(.stop) } }
+                            .disabled(model.status == nil)
+                        Button("Restart daemon") { Task { await model.controlDaemon(.restart) } }
+                            .disabled(model.status == nil)
+                    }
+                    .disabled(model.daemonOperation != nil || model.loading || model.sending)
                     SettingsLink { Label("Connection", systemImage: "network") }
                         .buttonStyle(.plain).font(.caption)
                 }.padding(16)
@@ -88,7 +104,15 @@ struct WorkspaceView: View {
             .navigationSplitViewColumnWidth(min: 210, ideal: 250, max: 330)
         } detail: {
             VStack(spacing: 0) {
-                if let error = model.connectionError {
+                if let error = model.daemonError {
+                    banner(error, color: .red)
+                }
+                if let operation = model.daemonOperation {
+                    ProgressView(operation).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if model.daemonStopped {
+                    ContentUnavailableView("Daemon stopped", systemImage: "stop.circle",
+                                           description: Text("Select Start daemon in the Daemon menu."))
+                } else if let error = model.connectionError {
                     ContentUnavailableView {
                         Label("Cannot connect to Noctum", systemImage: "network.slash")
                     } description: {
@@ -159,6 +183,7 @@ struct WorkspaceView: View {
                         .disabled(!model.active || model.sending || model.stopping)
                 }
             }
+            .disabled(model.daemonOperation != nil)
         }
         .sheet(item: $launchRepository) { repository in
             CampaignLaunchSheet(repository: repository) { request in
@@ -198,6 +223,6 @@ struct ConnectionSettings: View {
                 .font(.caption).foregroundStyle(.secondary)
             Button("Connect") { Task { await model.connect() } }.disabled(model.loading)
             if let error = model.connectionError { Text(error).foregroundStyle(.red).font(.caption) }
-        }.padding(24).frame(width: 460)
+        }.disabled(model.daemonOperation != nil).padding(24).frame(width: 460)
     }
 }

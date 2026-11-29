@@ -50,6 +50,20 @@ final class DaemonLauncher {
         throw APIError(message: "The daemon did not connect. Check its web address and read \(logDirectory.path)/daemon.log.")
     }
 
+    func waitForStop(status: () async throws -> DaemonStatus) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(60)
+        repeat {
+            do { _ = try await status() }
+            catch let error as URLError {
+                if error.code == .cannotConnectToHost { return }
+                if error.code != .networkConnectionLost { throw error }
+            }
+            try await Task.sleep(for: .milliseconds(250))
+        } while clock.now < deadline
+        throw APIError(message: "The daemon did not stop within 60 seconds.")
+    }
+
     func retry() {
         guard process?.isRunning != true else { return }
         attempted = false

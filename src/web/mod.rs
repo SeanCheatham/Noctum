@@ -88,6 +88,7 @@ fn router(state: Arc<AppState>) -> Router {
         .route("/api/candidates/:id/source", get(native::candidate_source))
         .route("/api/run", post(native::run))
         .route("/api/stop", post(native::stop))
+        .route("/api/daemon/stop", post(native::stop_daemon))
         .route("/static/*path", get(serve_static))
         .layer(middleware::from_fn(validate_host))
         .with_state(state)

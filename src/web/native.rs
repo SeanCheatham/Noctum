@@ -338,6 +338,14 @@ pub async fn stop(State(state): State<Arc<AppState>>, Json(_): Json<StopRequest>
     StatusCode::ACCEPTED
 }
 
+pub async fn stop_daemon(
+    State(state): State<Arc<AppState>>,
+    Json(_): Json<StopRequest>,
+) -> StatusCode {
+    state.daemon.request_stop();
+    StatusCode::ACCEPTED
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -434,7 +442,7 @@ mod tests {
             data_dir: Some(dir.path().into()),
             ..Default::default()
         }));
-        let (_daemon, handle) = Daemon::new(db.clone(), config.clone());
+        let (daemon, handle) = Daemon::new(db.clone(), config.clone());
         let state = Arc::new(AppState {
             db: db.clone(),
             config,
@@ -729,6 +737,22 @@ mod tests {
                 .status(),
             StatusCode::FORBIDDEN
         );
+        assert_eq!(
+            post("/api/daemon/stop").send().await.unwrap().status(),
+            StatusCode::UNSUPPORTED_MEDIA_TYPE
+        );
+        assert_eq!(
+            post("/api/daemon/stop")
+                .json(&serde_json::json!({}))
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            StatusCode::ACCEPTED
+        );
+        tokio::time::timeout(std::time::Duration::from_secs(2), daemon.run())
+            .await
+            .expect("The daemon must stop.");
         server.abort();
     }
 }

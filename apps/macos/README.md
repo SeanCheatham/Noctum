@@ -23,6 +23,11 @@ The default connection is
 connect only to a loopback address. The address must match the daemon web
 configuration. Startup output is in `~/Library/Logs/Noctum/daemon.log`.
 If startup fails, correct the error and select **Try again**.
+Use the **Daemon** menu in the sidebar to start, stop, or restart the daemon.
+Stop and restart cancel the active campaign and wait for cleanup. These two
+commands require a daemon that supports the shutdown request. After a stop,
+the app keeps the daemon off until you select **Start daemon**, select
+**Connect**, or open the app again.
 Quit the app to close its views. The daemon
 continues to run.
 
