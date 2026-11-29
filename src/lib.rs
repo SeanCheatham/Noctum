@@ -5,6 +5,7 @@
 pub mod analysis;
 pub mod builder;
 pub mod campaign;
+pub mod command_log;
 pub mod config;
 pub mod coverage;
 pub mod daemon;

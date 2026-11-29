@@ -53,6 +53,14 @@ impl Database {
         .execute(&self.pool)
         .await?;
         sqlx::query(
+            "CREATE TABLE IF NOT EXISTS scheduled_campaigns (
+                repository_id INTEGER PRIMARY KEY REFERENCES repositories(id) ON DELETE CASCADE,
+                window_key TEXT NOT NULL
+            )",
+        )
+        .execute(&self.pool)
+        .await?;
+        sqlx::query(
             "CREATE TABLE IF NOT EXISTS daemon_state (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 status TEXT NOT NULL DEFAULT 'idle',
@@ -229,6 +237,29 @@ impl Database {
         )
         .fetch_all(&self.pool)
         .await?)
+    }
+
+    pub async fn scheduled_repositories(&self, window: &str) -> Result<Vec<Repository>> {
+        Ok(sqlx::query_as(
+            "SELECT r.* FROM repositories r WHERE r.enabled = 1 AND NOT EXISTS (
+                SELECT 1 FROM scheduled_campaigns s WHERE s.repository_id = r.id AND s.window_key = ?
+             ) ORDER BY r.name COLLATE NOCASE, r.id",
+        )
+        .bind(window)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    pub async fn finish_scheduled_campaign(&self, repository_id: i64, window: &str) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO scheduled_campaigns (repository_id, window_key) VALUES (?, ?)
+             ON CONFLICT(repository_id) DO UPDATE SET window_key = excluded.window_key",
+        )
+        .bind(repository_id)
+        .bind(window)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
     }
 
     pub async fn get_repository(&self, id: i64) -> Result<Option<Repository>> {

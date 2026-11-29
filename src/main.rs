@@ -16,7 +16,6 @@ use noctum::runtime;
 use noctum::web::start_server;
 use noctum::AppState;
 
-mod auto_cli;
 mod devex;
 mod run_cli;
 mod workload_cli;
@@ -147,7 +146,7 @@ async fn main() -> Result<()> {
         &cli.command,
         Some(Command::Run { .. } | Command::Measure { .. } | Command::Auto { .. })
     ) {
-        Some(run_cli::CommandLog::new(&config)?)
+        Some(noctum::command_log::CommandLog::new(&config)?)
     } else {
         None
     };
@@ -156,7 +155,7 @@ async fn main() -> Result<()> {
         .with_env_filter(config.general.log_level.clone())
         .with_target(false)
         .with_ansi(false)
-        .with_writer(move || run_cli::LogWriter(trace_log.clone()))
+        .with_writer(move || noctum::command_log::LogWriter(trace_log.clone()))
         .init();
 
     match cli.command.unwrap_or(Command::Start) {
@@ -221,7 +220,13 @@ async fn main() -> Result<()> {
         Command::Review { repo } => devex::review(&config, &repo, cli.config.as_deref()).await,
         Command::Start => start(config, config_path).await,
         Command::Auto { repo, duration } => {
-            auto_cli::run(config, &repo, duration, log.unwrap()).await
+            let root = devex::repository_root(&repo).await?;
+            let db = open_db(&config).await?;
+            noctum::campaign::automatic::run(config, db, &root, duration, log.unwrap(), async {
+                let _ = tokio::signal::ctrl_c().await;
+                "cancelled"
+            })
+            .await
         }
         Command::Run {
             repo,

@@ -35,7 +35,17 @@ Version 0.2.0 replaces the earlier mutation-testing product. The old database is
 
 ## What a night does
 
-From 22:00 to 06:00, one pass per repository:
+The default schedule runs from 10 p.m. to 6 a.m. local time. The daemon runs
+the same automatic campaign as `noctum auto` for each enabled repository.
+It divides the remaining time equally among the remaining repositories.
+If a campaign finishes early, the next repository can use the available time.
+
+Each campaign measures existing workloads, tests changes, and creates workloads
+for functions that need measurements. It stops when it has no more candidates
+or reaches its time limit. Cleanup can continue after the window closes.
+The daemon records completed campaigns so a restart skips them for that window.
+
+Each optimization pass uses these steps.
 
 1. Check out `noctum/perf` in a worktree under the data directory. The repository you edit is not the git directory Noctum commits into, and Noctum never pushes.
 2. Build the selected tests with `cargo test --release` for the selected Linux musl target.
@@ -43,7 +53,7 @@ From 22:00 to 06:00, one pass per repository:
 4. Rank the hot functions and ask the local model for a unified diff.
 5. Apply the diff, run the package test suite, measure again, and either commit on `noctum/perf` or reset.
 
-`noctum run` and the dashboard "run now" button ignore the window and the one-pass rule.
+`noctum run` and the dashboard "run now" button start a manual pass at any time.
 
 For the CPU goal, a test is eligible when two runs agree and the count is at least `min_insn_delta` (default 10,000). A candidate is kept when it is also at least `min_improvement_ratio` (default 1%) cheaper. A diff that drops or rewrites an assertion, lowers a fixed loop bound, or fails the suite is rejected. The model gets one repair if the build or the host suite fails, and no repair if the diff itself is invalid. Before a repair request, Noctum restores the original source. The request includes that source, the failed diff, and the test output. The replacement diff must apply to the original source.
 

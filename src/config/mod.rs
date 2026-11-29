@@ -3,7 +3,7 @@
 //! The model files and the QEMU bundle are pinned in lockfiles.
 
 use anyhow::{bail, Context, Result};
-use chrono::{DateTime, Duration, Local, Timelike};
+use chrono::{DateTime, Duration, Local, TimeZone, Timelike};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -196,6 +196,24 @@ impl ScheduleConfig {
         }
     }
 
+    pub fn window_end_at(&self, now: DateTime<Local>) -> Option<DateTime<Local>> {
+        if !self.is_hour_in_window(now.hour() as u8) {
+            return None;
+        }
+        let mut date = now.date_naive();
+        if now.hour() >= u32::from(self.end_hour) {
+            date = date.succ_opt()?;
+        }
+        let mut end = date.and_hms_opt(self.end_hour.into(), 0, 0)?;
+        // A clock change can skip the end hour.
+        loop {
+            if let Some(time) = Local.from_local_datetime(&end).earliest() {
+                return Some(time);
+            }
+            end += Duration::minutes(1);
+        }
+    }
+
     /// Identity of the current window. An overnight window that is still open
     /// after midnight belongs to the previous evening, so a restart does not
     /// treat it as a new night.
@@ -373,6 +391,12 @@ model = "qwen2.5-coder"
         let config = schedule(22, 6);
         let evening = Local.with_ymd_and_hms(2026, 11, 20, 23, 0, 0).unwrap();
         let morning = Local.with_ymd_and_hms(2026, 11, 21, 2, 0, 0).unwrap();
+        let end = Local.with_ymd_and_hms(2026, 11, 21, 6, 0, 0).unwrap();
+        assert_eq!(config.window_end_at(evening), Some(end));
+        assert_eq!(config.window_end_at(morning), Some(end));
+        assert_eq!(config.window_end_at(end), None);
+        assert_eq!(schedule(2, 6).window_end_at(morning), Some(end));
+        assert_eq!(schedule(2, 2).window_end_at(morning), None);
         assert_eq!(config.window_key_at(evening), "2026-11-20");
         assert_eq!(config.window_key_at(morning), "2026-11-20");
     }

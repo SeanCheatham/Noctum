@@ -1,5 +1,7 @@
 //! Run workload and optimization checks until a stop is requested.
 
+pub mod automatic;
+
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

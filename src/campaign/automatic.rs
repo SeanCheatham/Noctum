@@ -1,18 +1,21 @@
 //! Run an automatic campaign and save its review records.
 
+use std::future::Future;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::campaign::{self, CampaignReport};
+use crate::config::Config;
+use crate::orchestrator::{Night, RunOptions};
+use crate::ports::{ChatMessage, Completion, Inferencer};
+use crate::runtime::{self, ContainerSession, Execution, RuntimeHost, RuntimeMeasurer};
 use anyhow::{ensure, Context, Result};
-use noctum::campaign::{self, CampaignReport};
-use noctum::config::Config;
-use noctum::orchestrator::{Night, RunOptions};
-use noctum::ports::{ChatMessage, Completion, Inferencer};
-use noctum::runtime::{self, ContainerSession, Execution, RuntimeHost, RuntimeMeasurer};
 
-use super::run_cli::CommandLog;
+use crate::command_log::CommandLog;
+use crate::db::Database;
+use tokio::time::Instant;
 
 struct CampaignModel<I> {
     inner: I,
@@ -68,17 +71,21 @@ impl<I: Inferencer> Inferencer for CampaignModel<I> {
 
 pub async fn run(
     mut config: Config,
+    db: Database,
     path: &Path,
     duration: Duration,
     log: CommandLog,
+    cancelled: impl Future<Output = &'static str> + Send,
 ) -> Result<()> {
-    let root = super::devex::repository_root(path).await?;
-    noctum::repo_config::RepoConfig::load(&root)?;
+    let deadline = Instant::now() + duration;
+    let root = path.canonicalize().context("cannot find the repository")?;
+    let root = root.as_path();
+    crate::repo_config::RepoConfig::load(root)?;
     let data = config.data_dir();
     std::fs::create_dir_all(data.join("runtime"))?;
     let data = data.canonicalize()?;
     ensure!(
-        !data.starts_with(&root),
+        !data.starts_with(root),
         "campaign data must be outside the source repository"
     );
     config.data_dir = Some(data.clone());
@@ -98,14 +105,17 @@ pub async fn run(
         .spawn()
         .inspect_err(|error| tracing::warn!(%error, "Could not prevent system sleep on AC power"))
         .ok();
-    let db = super::open_db(&config).await?;
-    let repo = db
-        .get_repository_by_path(root.to_str().context("repository path must be UTF-8")?)
+    let mut repo = db
+        .get_repository_by_path(path.to_str().context("repository path must be UTF-8")?)
         .await?
         .context("repository is not registered; run noctum init")?;
     ensure!(repo.enabled, "repository is disabled");
-    let committed = noctum::process::run(
-        &root,
+    repo.path = root
+        .to_str()
+        .context("repository path must be UTF-8")?
+        .to_owned();
+    let committed = crate::process::run(
+        root,
         "git",
         &["cat-file", "-e", "HEAD:noctum.toml"],
         &[],
@@ -123,8 +133,8 @@ pub async fn run(
     ));
     std::fs::create_dir_all(&directory)?;
     let mut report = CampaignReport::new(
-        root.clone(),
-        noctum::worktree::head_sha(&root).await?,
+        root.to_path_buf(),
+        crate::worktree::head_sha(root).await?,
         duration,
     );
     report.save(&directory)?;
@@ -135,16 +145,6 @@ pub async fn run(
     );
     log.event("Start automatic workload and optimization checks")?;
     let stop = Arc::new(AtomicBool::new(false));
-    let reason = Arc::new(Mutex::new("stopped"));
-    let timer_stop = stop.clone();
-    let timer_reason = reason.clone();
-    let timer_log = log.clone();
-    let timer = tokio::spawn(async move {
-        let reason = stop_reason(duration).await;
-        *timer_reason.lock().unwrap() = reason;
-        timer_stop.store(true, Ordering::SeqCst);
-        let _ = timer_log.event("Stop requested. Wait for cleanup.");
-    });
     let phase_db = db.clone();
     let phase_log = log.clone();
     let (finish_phases, mut finished) = tokio::sync::oneshot::channel::<()>();
@@ -185,21 +185,22 @@ pub async fn run(
         }
     });
     let usage = Arc::new(Mutex::new(campaign::ModelUsage::default()));
-    let result = async {
+    let work = async {
         db.set_daemon("running", "preparing", Some("Prepare automatic campaign"))
             .await?;
         let prepare = async {
-            if noctum::lockfile::verify_model(&data, config.model.quant).is_err() {
-                noctum::model::pull(&data, config.model.quant).await?;
+            if crate::lockfile::verify_model(&data, config.model.quant).is_err() {
+                crate::model::pull(&data, config.model.quant).await?;
             }
             runtime::prepare_image(&data).await
         };
         tokio::select! {
-            result = prepare => result?,
+            biased;
             _ = runtime::wait_cancel(&stop) => { report.status = "stopped".into(); return Ok(()); },
+            result = prepare => result?,
         }
-        let common = noctum::process::run(
-            &root,
+        let common = crate::process::run(
+            root,
             "git",
             &["rev-parse", "--path-format=absolute", "--git-common-dir"],
             &[],
@@ -212,7 +213,7 @@ pub async fn run(
             common.combined()
         );
         let paths = vec![
-            root.clone(),
+            root.to_path_buf(),
             Path::new(common.stdout.trim()).canonicalize()?,
         ];
         let session = tokio::select! {
@@ -221,13 +222,13 @@ pub async fn run(
         };
         let execution = Execution::Container(session.clone());
         let mut campaign_config = config.clone();
-        campaign_config.optimization.selection = noctum::optimization::Selection::Sweep;
+        campaign_config.optimization.selection = crate::optimization::Selection::Sweep;
         let night = Night::new(
             db.clone(),
             campaign_config,
             RuntimeMeasurer::Container(session.clone()),
             CampaignModel {
-                inner: noctum::model::LlamaManager::new(&data, config.model.quant),
+                inner: crate::model::LlamaManager::new(&data, config.model.quant),
                 usage: usage.clone(),
             },
             RuntimeHost(execution.clone()),
@@ -237,9 +238,21 @@ pub async fn run(
         let result = campaign::run(&night, &repo, &options, &directory, &mut report).await;
         let cleanup = session.stop().await;
         result.and(cleanup)
-    }
-    .await;
-    timer.abort();
+    };
+    let mut reason = "stopped";
+    let result = {
+        tokio::pin!(work);
+        tokio::select! {
+            biased;
+            cause = stop_reason(deadline, cancelled) => {
+                reason = cause;
+                stop.store(true, Ordering::SeqCst);
+                let _ = log.event("Stop requested. Wait for cleanup.");
+                work.await
+            }
+            result = &mut work => result,
+        }
+    };
     let _ = finish_phases.send(());
     report.phase_millis = phases.await?;
     report.model_usage = Some(usage.lock().unwrap().clone());
@@ -247,7 +260,7 @@ pub async fn run(
         report.status = "error".into();
         report.error = Some(format!("{error:#}"));
     } else if report.status == "stopped" {
-        report.status = reason.lock().unwrap().to_string();
+        report.status = reason.into();
     }
     report.save(&directory)?;
     db.set_daemon("idle", "idle", None).await?;
@@ -265,10 +278,13 @@ pub async fn run(
     result
 }
 
-async fn stop_reason(duration: Duration) -> &'static str {
+async fn stop_reason(
+    deadline: Instant,
+    cancelled: impl Future<Output = &'static str>,
+) -> &'static str {
     tokio::select! {
-        _ = tokio::time::sleep(duration) => "time_limit",
-        _ = tokio::signal::ctrl_c() => "cancelled",
+        _ = tokio::time::sleep_until(deadline) => "time_limit",
+        reason = cancelled => reason,
     }
 }
 
@@ -325,7 +341,11 @@ mod tests {
 
     #[tokio::test]
     async fn campaign_stops_at_the_time_limit() {
-        let reason = super::stop_reason(std::time::Duration::from_millis(5)).await;
+        let reason = super::stop_reason(
+            Instant::now() + Duration::from_millis(5),
+            std::future::pending(),
+        )
+        .await;
         assert_eq!(reason, "time_limit");
     }
 }
